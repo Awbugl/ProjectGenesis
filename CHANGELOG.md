@@ -1,3 +1,10 @@
+- v3.2.5
+  + 适配版本v0.10.35.29642，修复了组装机/传送带预览补丁在 0.10.35 上因局部变量索引变化而失效的问题
+  + 重新以 0.10.35.29642 的程序集为编译目标，其余内容与 v3.2.4 一致
+
+  + Adaptation of version v0.10.35.29642, fixed the assembler/belt preview transpiler failing on 0.10.35 because of reindexed locals
+  + Rebuilt against the 0.10.35.29642 assemblies, no other content changes compared to v3.2.4
+
 - v3.2.4
   + 适配版本v0.10.35.29088，修复了无法加载的问题
   + 兼容原版新增的水下原油
