@@ -1,4 +1,4 @@
-- v3.3.0 行星时代 | Planetary Era
+﻿- v3.3.0 行星时代 | Planetary Era
   + 行星主题：20 个主题配置四维倍率（抽水 / 大气采集 / 火电 / 风电）。
   + 有限大气与海洋：每颗行星有有限储量；采集消耗、燃烧排放注回；低于 5% 停产。
   + 熔盐堆：燃烧钍燃料，副产铀燃料。
@@ -14,6 +14,25 @@
   + Recipe, item position and naming alignment.
   + Fixes: 3.3 startup crash, Molten Salt Reactor construction/output, power hooks, save-switch leaks.
   + License: code under GPL-3.0 (with §7 additional terms); art assets all rights reserved.
+
+- v3.2.5
+  + 适配版本v0.10.35.29642，修复了组装机/传送带预览补丁在 0.10.35 上因局部变量索引变化而失效的问题
+  + 重新以 0.10.35.29642 的程序集为编译目标，其余内容与 v3.2.4 一致
+
+  + Adaptation of version v0.10.35.29642, fixed the assembler/belt preview transpiler failing on 0.10.35 because of reindexed locals
+  + Rebuilt against the 0.10.35.29642 assemblies, no other content changes compared to v3.2.4
+
+- v3.2.4
+  + 适配版本v0.10.35.29088，修复了无法加载的问题
+  + 兼容原版新增的水下原油
+  + 拾取筛选：适配原版新增的`建筑`分类
+  + 射线接收站：适配新的透镜机制
+
+  + Adaptation of version v0.10.35.29088, fixed the mod failing to load
+  + Compatible with the new vanilla underwater oil
+  + Loot filter: adapted to the new vanilla `Building` category
+  + Ray receiver: adapted to the new lens mechanics
+
 
 - v3.2.3
   + 修复了储液罐输出异常的问题
