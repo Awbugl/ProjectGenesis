@@ -92,6 +92,7 @@ namespace ProjectGenesis
                 ModifyVeinData();
                 AddEffectEmitterProto();
                 ModifyPlanetThemeDataVanilla();
+                VeinsInitialized = true;
                 ModifyUpgradeTeches();
                 PrefabDescPostFix();
             });

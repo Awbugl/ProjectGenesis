@@ -16,6 +16,9 @@ namespace ProjectGenesis.Patches
     public static partial class AddVeinPatches
     {
         internal const sbyte VeinTypeCount = 21;
+        internal static volatile bool VeinsInitialized;
+
+        internal static int GetVeinTypeCount() => VeinsInitialized ? VeinTypeCount : 15;
 
         internal static readonly Color32[] VeinColors =
         {
@@ -144,7 +147,8 @@ namespace ProjectGenesis.Patches
             // for (int type = 1; type < 15; type++)
             // match with the branch: since 0.10.35 "veinCount * 15 / 100" (underwater oil percentage) comes first
             matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15), CodeMatchUtils.Bge);
-            matcher.SetOperandAndAdvance(VeinTypeCount);
+            matcher.SetInstructionAndAdvance(new CodeInstruction(OpCodes.Call,
+                AccessTools.Method(typeof(AddVeinPatches), nameof(GetVeinTypeCount))));
 
             return matcher.InstructionEnumeration();
         }
@@ -257,7 +261,7 @@ namespace ProjectGenesis.Patches
 
         public static void InitBirthVeinVectors(PlanetAlgorithm algorithm)
         {
-            algorithm.veinVectorTypes[2] = EVeinType.Aluminum;
+            algorithm.veinVectorTypes[2] = VeinsInitialized ? EVeinType.Aluminum : EVeinType.Iron;
             algorithm.veinVectors[2] = algorithm.planet.birthResourcePoint2;
             algorithm.veinVectorTypes[3] = EVeinType.Coal;
             algorithm.veinVectors[3] = algorithm.planet.birthResourcePoint3;
