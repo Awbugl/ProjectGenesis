@@ -1,10 +1,11 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Mono.Cecil;
 using FieldAttributes = Mono.Cecil.FieldAttributes;
 
-[assembly:AssemblyVersion(ProjectGenesis.ProjectGenesis.VERSION)]
+[assembly:AssemblyVersion(ProjectGenesis.GenesisVersion.Version)]
 
 namespace ProjectGenesis
 {
@@ -15,63 +16,67 @@ namespace ProjectGenesis
         private static TypeDefinition GetTypeByName(this AssemblyDefinition assembly, string name) =>
             assembly.MainModule.Types.FirstOrDefault(t => t.FullName == name);
 
-        private static TypeDefinition GetInnerTypeByName(this AssemblyDefinition assembly, string name)
-        {
-            if (string.IsNullOrEmpty(name)) return null;
-
-            // 先尝试直接匹配（非嵌套类型）
-            var directType = assembly.GetTypeByName(name);
-            if (directType != null) return directType;
-
-            // 处理嵌套类型：找到最后一个 '.' 的位置，分割为 "OuterTypePath" 和 "InnerTypeName"
-            // 例如 "A.B.C.D" -> 外层 "A.B.C", 内层 "D"
-            var lastDotIndex = name.LastIndexOf('.');
-            if (lastDotIndex < 0) return null;
-
-            var outerPath = name.Substring(0, lastDotIndex);
-            var innerName = name.Substring(lastDotIndex + 1);
-
-            // 递归查找外层类型
-            var outerType = assembly.GetInnerTypeByName(outerPath);
-
-            // 在外层类型的 NestedTypes 中查找内层
-            return outerType?.NestedTypes.FirstOrDefault(t => t.Name == innerName);
-        }
-
         private static FieldDefinition GetFieldByName(this TypeDefinition type, string name) =>
             type.Fields.FirstOrDefault(t => t.Name == name);
 
-        private static void AddEnumField(this TypeDefinition type, string name, object constant, FieldAttributes fieldAttributes) =>
-            type.Fields.Add(new FieldDefinition(name, fieldAttributes, type) { Constant = constant, });
+        private static void AddEnumField(this TypeDefinition type, string name, byte value)
+        {
+            if (type.GetFieldByName("value__")?.FieldType.MetadataType != MetadataType.Byte)
+                throw new InvalidOperationException($"Expected byte enum {type.FullName}");
+
+            FieldDefinition existing = type.Fields.FirstOrDefault(f => f.Name == name || object.Equals(f.Constant, value));
+            if (existing != null)
+            {
+                if (existing.Name == name && existing.IsLiteral && object.Equals(existing.Constant, value)) return;
+
+                throw new InvalidOperationException($"Conflicting enum member {type.FullName}.{name} = {value}");
+            }
+
+            const FieldAttributes fieldAttributes =
+                FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.Public | FieldAttributes.HasDefault;
+
+            type.Fields.Add(new FieldDefinition(name, fieldAttributes, type) { Constant = value, });
+        }
 
         private static void AddTypeField(this AssemblyDefinition assembly, string typeName, string oriFieldName, string newFieldName,
             bool notSerialized = false)
         {
             TypeDefinition type = assembly.GetTypeByName(typeName);
+            if (type == null) throw new InvalidOperationException($"Type not found: {typeName}");
+
             FieldDefinition oriField = type.GetFieldByName(oriFieldName);
-            var fieldDefinition = new FieldDefinition(newFieldName, oriField.Attributes, oriField.FieldType);
+            if (oriField == null) throw new InvalidOperationException($"Field not found: {type.FullName}.{oriFieldName}");
 
-            if (notSerialized) fieldDefinition.Attributes |= FieldAttributes.NotSerialized;
+            FieldAttributes attributes = oriField.Attributes;
+            if (notSerialized) attributes |= FieldAttributes.NotSerialized;
 
-            type.Fields.Add(fieldDefinition);
+            FieldDefinition existing = type.GetFieldByName(newFieldName);
+            if (existing != null)
+            {
+                if (existing.FieldType.FullName != oriField.FieldType.FullName || existing.Attributes != attributes)
+                    throw new InvalidOperationException($"Conflicting field {type.FullName}.{newFieldName}");
+
+                return;
+            }
+
+            type.Fields.Add(new FieldDefinition(newFieldName, attributes, oriField.FieldType));
         }
 
         public static void Patch(AssemblyDefinition assembly)
         {
             TypeDefinition veinType = assembly.GetTypeByName("EVeinType");
-            FieldDefinition max = veinType.Fields.FirstOrDefault(i => i.HasDefault && (byte)i.Constant == 15);
+            if (veinType == null) throw new InvalidOperationException("Type not found: EVeinType");
+
+            FieldDefinition max = veinType.Fields.FirstOrDefault(i => i.Name == "Max" && object.Equals(i.Constant, (byte)15));
 
             if (max != null) veinType.Fields.Remove(max);
 
-            FieldAttributes fieldAttributes =
-                FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.Public | FieldAttributes.HasDefault;
-
-            veinType.AddEnumField("Aluminum", 15, fieldAttributes);
-            veinType.AddEnumField("Radioactive", 16, fieldAttributes);
-            veinType.AddEnumField("Niobium", 17, fieldAttributes);
-            veinType.AddEnumField("Sulfur", 18, fieldAttributes);
-            veinType.AddEnumField("Salt", 19, fieldAttributes);
-            veinType.AddEnumField("Tholin", 20, fieldAttributes);
+            veinType.AddEnumField("Aluminum", 15);
+            veinType.AddEnumField("Radioactive", 16);
+            veinType.AddEnumField("Niobium", 17);
+            veinType.AddEnumField("Sulfur", 18);
+            veinType.AddEnumField("Salt", 19);
+            veinType.AddEnumField("Tholin", 20);
 
             assembly.AddTypeField("PlanetData", "birthResourcePoint0", "birthResourcePoint2");
             assembly.AddTypeField("PlanetData", "birthResourcePoint0", "birthResourcePoint3");

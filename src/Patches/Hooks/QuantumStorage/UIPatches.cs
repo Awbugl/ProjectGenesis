@@ -70,7 +70,12 @@ namespace ProjectGenesis.Patches
 
             if (!uiGameStorageWindow.active || uiGameStorageWindow.factory == null) return;
 
-            QuantumStorageOrbitChange(uiGameStorageWindow.factory.planetId, uiGameStorageWindow.storageId, orbitId);
+            int planetId = uiGameStorageWindow.factory.planetId;
+            int storageId = uiGameStorageWindow.storageId;
+
+            if (QueryOrbitId(planetId, storageId) == orbitId || !QuantumStorageOrbitChange(planetId, storageId, orbitId)) return;
+            MultiplayerPackets.SyncQuantumStorageOrbitChangeData(planetId, storageId, orbitId);
+
             uiGameStorageWindow.OnStorageIdChange();
         }
 

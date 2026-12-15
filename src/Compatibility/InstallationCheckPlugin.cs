@@ -19,6 +19,7 @@ namespace ProjectGenesis.Compatibility
     ///     special thanks for https://github.com/kremnev8/DSP-Mods/blob/master/Mods/BlueprintTweaks/InstallationChecker.cs
     /// </summary>
     [BepInPlugin(MODGUID, MODNAME, ProjectGenesis.VERSION)]
+    [BepInDependency(DSPCore.DSPCorePlugin.PluginGuid)]
     [BepInDependency(BlueprintTweaks.GUID, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(MoreMegaStructure.GUID, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(GalacticScale.GUID, BepInDependency.DependencyFlags.SoftDependency)]
@@ -59,12 +60,10 @@ namespace ProjectGenesis.Compatibility
 
         public static void AwakeCompatibilityPatchers()
         {
-            MoreMegaStructure.Awake();
             PlanetVeinUtilization.Awake();
             BlueprintTweaks.Awake();
             PlanetwideMining.Awake();
             FastTravelEnabler.Awake();
-            GigaStationsUpdated.Awake();
             LazyOutposting.Awake();
             WeaponPlus.Awake();
 
@@ -79,7 +78,7 @@ namespace ProjectGenesis.Compatibility
 
             string msg = null;
 
-            if (ProjectGenesis.ShowMessageBoxEntry.Value) msg = "GenesisBookLoadMessage";
+            if (ProjectGenesis.ShowMessageBoxEntry?.Value == true) msg = "GenesisBookLoadMessage";
 
             if (!ProjectGenesis.LoadCompleted) msg = "ProjectGenesisNotLoaded";
 

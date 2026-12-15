@@ -1,4 +1,5 @@
-﻿using CommonAPI.Systems;
+﻿using DSPCore;
+using HarmonyLib;
 using ProjectGenesis.Utils;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,6 +24,7 @@ namespace ProjectGenesis.Patches
         private readonly Text[] _iconTexts = new Text[FocusMaxCount];
 
         private int[] _currentFocusIds;
+        private int _pickingSlot;
 
         private RectTransform _tab1;
 
@@ -106,9 +108,27 @@ namespace ProjectGenesis.Patches
 
         private void OnIconBtnClick(int id)
         {
+            if (UIItemPicker.isOpened) return;
+            _pickingSlot = id;
             UIRoot.instance.uiGame.itemPicker.currentType = ProjectGenesis.TableID[0];
-            UIItemPickerExtension.Popup(new Vector2(-300f, 250f), j => OnPickReturn(j, id), true,
-                itemProto => FocusIds.ContainsKey(itemProto.ID) && GameMain.data.history.TechUnlocked(itemProto.PreTechOverride));
+            Pickers.OpenItem(new Vector2(-300f, 250f), OnPickReturn, showLocked: true);
+        }
+
+        private static bool CanPick(ItemProto item) => item != null && FocusIds.ContainsKey(item.ID)
+            && GameMain.data.history.TechUnlocked(item.PreTechOverride);
+
+        // OpenItem 保留弹窗位置。仅在选择星球倾向时隐藏无关物品和未解锁倾向。
+        [HarmonyPatch(typeof(UIItemPicker), nameof(UIItemPicker.RefreshIcons))]
+        [HarmonyPostfix, HarmonyAfter(DSPCorePlugin.PluginGuid)]
+        private static void FilterFocusItems(UIItemPicker __instance)
+        {
+            if (!(__instance.onReturn?.Target is UIPlanetFocusWindow)) return;
+            for (int i = 0; i < __instance.protoArray.Length; i++)
+            {
+                if (CanPick(__instance.protoArray[i])) continue;
+                __instance.protoArray[i] = null;
+                __instance.indexArray[i] = 0;
+            }
         }
 
         private void OnIconBtnRightClick(int id)
@@ -119,9 +139,10 @@ namespace ProjectGenesis.Patches
             _iconTexts[id].text = "";
         }
 
-        private void OnPickReturn(ItemProto proto, int id)
+        private void OnPickReturn(ItemProto proto)
         {
-            if (proto == null) return;
+            if (!CanPick(proto)) return;
+            int id = _pickingSlot;
 
             int currentFocusId = proto.ID;
 

@@ -170,7 +170,7 @@ namespace ProjectGenesis.Patches
 
             if (IsChangeCached((factory.planetId, outputEntityId), outputSlotId, selectedIndex)) return;
 
-            SyncSlotData.Sync(factory.planetId, outputSlotId, outputEntityId, slotDatas[outputSlotId]);
+            MultiplayerPackets.SyncSlotData(factory.planetId, outputSlotId, outputEntityId, slotDatas[outputSlotId]);
             CacheChange((factory.planetId, outputEntityId), outputSlotId, selectedIndex);
         }
 

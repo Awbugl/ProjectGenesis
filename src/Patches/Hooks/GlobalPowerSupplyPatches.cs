@@ -35,11 +35,11 @@ namespace ProjectGenesis.Patches
 
                 NodeIds.TryAddOrInsert(planetId, nodeId);
 
-                SyncGlobalPowerSupplyNodeIdData.Sync(planetId, nodeId);
+                MultiplayerPackets.SyncGlobalPowerSupplyNodeIdData(planetId, nodeId);
             }
             else if (NodeIds.TryGetValue(planetId, out List<int> list))
             {
-                SyncSyncGlobalPowerSupplyRemoveData.Sync(planetId);
+                MultiplayerPackets.SyncGlobalPowerSupplyRemoveData(planetId);
 
                 // ReSharper disable once ForeachCanBePartlyConvertedToQueryUsingAnotherGetEnumerator
                 foreach (int nodeId in list)

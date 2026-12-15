@@ -1,12 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Reflection.Emit;
-using BepInEx;
 using BepInEx.Bootstrap;
-using HarmonyLib;
-using xiaoye97;
+using DSPCore;
 
 namespace ProjectGenesis.Compatibility
 {
@@ -14,91 +7,57 @@ namespace ProjectGenesis.Compatibility
     {
         internal const string GUID = "org.kremnev8.plugin.GigaStationsUpdated";
 
-        private static readonly Harmony HarmonyPatch = new Harmony("ProjectGenesis.Compatibility." + GUID);
-
-        internal static void Awake()
+        internal static void Register(ModContext mod)
         {
-            if (!Chainloader.PluginInfos.TryGetValue(GUID, out PluginInfo pluginInfo)) return;
-
-            Assembly assembly = pluginInfo.Instance.GetType().Assembly;
-
-            Type type = assembly.GetType("GigaStations.GigaStationsPlugin");
-
-            HarmonyPatch.Patch(AccessTools.Method(type, "AddGigaCollector"), null, null,
-                new HarmonyMethod(typeof(GigaStationsUpdated), nameof(AddGigaCollector_Transpiler)));
-
-
-            ref List<List<Proto>> preToAdd = ref AccessTools.StaticFieldRefAccess<List<List<Proto>>>(typeof(LDBTool), "PreToAdd");
-
-            MoveConflictRecipes(ref preToAdd);
-            MoveBuildIndex(ref preToAdd);
+            if (!Chainloader.PluginInfos.ContainsKey(GUID)) return;
+            mod.Data(RelocateFixedRecipes, after: new[] { GUID });
+            mod.DataUpdates(UpdateStations, after: new[] { GUID });
+            mod.DataFinalFixes(data => ApplyCollectorPower(), after: new[] { GUID });
         }
 
-        private static void MoveConflictRecipes(ref List<List<Proto>> preToAdd)
+        // 通过 Models 声明的采集器在最终数据阶段结束后才有 prefabDesc。
+        internal static void ApplyCollectorPower()
         {
-            int index = ProtoIndex.GetIndex(typeof(RecipeProto));
+            if (!Chainloader.PluginInfos.ContainsKey(GUID)) return;
+            ItemProto collector = LDB.items.Select(2112);
+            if (collector == null) return;
+            PrefabDesc prefab = LDB.models.Select(collector.ModelIndex)?.prefabDesc;
+            if (prefab != null && prefab != PrefabDesc.none) prefab.workEnergyPerTick = 0;
+        }
 
-            foreach (RecipeProto proto in preToAdd[index].Cast<RecipeProto>().Where(proto => proto != null))
+        // 固定编号在合并进 LDB 前改好，避免已发布的 DSPCore 原型身份与实际 ID 不一致。
+        private static void RelocateFixedRecipes(ProtoPhaseContext data)
+        {
+            foreach (ProtoRegistrationEntry entry in Protos.GetAll())
             {
-                switch (proto.ID)
+                if (entry.StableId != null || !(entry.Proto is RecipeProto recipe) || recipe.ID < 410 || recipe.ID > 412) continue;
+                if (!IsStationRecipe(recipe) || data.FindRecipe(recipe.ID + 20) != null) continue;
+                int oldId = recipe.ID;
+                recipe.ID += 20;
+                foreach (TechProto tech in LDB.techs.dataArray)
                 {
-                    case 410:
-                        proto.ID = 430;
-                        proto.Type = (ERecipeType)Utils.ERecipeType.标准制造;
-                        break;
-
-                    case 411:
-                        proto.ID = 431;
-                        proto.Type = (ERecipeType)Utils.ERecipeType.标准制造;
-                        break;
-
-                    case 412:
-                        proto.ID = 432;
-                        proto.Type = (ERecipeType)Utils.ERecipeType.标准制造;
-                        break;
+                    if (tech.UnlockRecipes == null) continue;
+                    for (int i = 0; i < tech.UnlockRecipes.Length; i++)
+                        if (tech.UnlockRecipes[i] == oldId) tech.UnlockRecipes[i] = recipe.ID;
                 }
             }
         }
 
-        private static void MoveBuildIndex(ref List<List<Proto>> preToAdd)
-        {
-            int index = ProtoIndex.GetIndex(typeof(ItemProto));
+        private static bool IsStationRecipe(RecipeProto recipe) =>
+            recipe.Results?.Length == 1 && recipe.Results[0] >= 2110 && recipe.Results[0] <= 2112;
 
-            foreach (ItemProto proto in preToAdd[index].Cast<ItemProto>().Where(proto => proto != null))
+        private static void UpdateStations(ProtoPhaseContext data)
+        {
+            for (int i = 0; i < 3; i++)
             {
-                switch (proto.ID)
-                {
-                    case 2110:
-                        proto.BuildIndex = 1207;
-                        break;
-
-                    case 2111:
-                        proto.BuildIndex = 1208;
-                        break;
-
-                    case 2112:
-                        proto.BuildIndex = 1209;
-                        proto.DescFields = new[]
-                        {
-                            18, 32, 1, 40,
-                        };
-                        break;
-                }
+                ItemProto station = data.FindItem(2110 + i);
+                if (station == null) continue;
+                station.BuildIndex = 1207 + i;
+                if (station.ID == 2112) station.DescFields = new[] { 18, 32, 1, 40 };
             }
+
+            foreach (RecipeProto recipe in LDB.recipes.dataArray)
+                if (IsStationRecipe(recipe)) recipe.Type = (ERecipeType)Utils.ERecipeType.标准制造;
         }
-
-        public static IEnumerable<CodeInstruction> AddGigaCollector_Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var matcher = new CodeMatcher(instructions);
-
-            matcher.MatchForward(false,
-                new CodeMatch(OpCodes.Stfld, AccessTools.Field(typeof(PrefabDesc), nameof(PrefabDesc.workEnergyPerTick))));
-
-            matcher.SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(GigaStationsUpdated), nameof(SetWorkEnergyPerTick)));
-
-            return matcher.InstructionEnumeration();
-        }
-
-        public static void SetWorkEnergyPerTick(PrefabDesc desc, long workEnergyPerTick) => desc.workEnergyPerTick = 0;
     }
 }

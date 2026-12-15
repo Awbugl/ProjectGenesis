@@ -38,33 +38,37 @@ namespace ProjectGenesis.Patches
             }
         }
 
-        private static void QuantumStorageOrbitChange(int planetId, int storageId, int orbitId)
+        private static bool QuantumStorageOrbitChange(int planetId, int storageId, int orbitId)
         {
-            if (!QuantumStorageIds.TryGetValue(planetId, out List<QuantumStorageData> datas)) return;
+            if (orbitId < 1 || orbitId > _components.Length || !QuantumStorageIds.TryGetValue(planetId, out List<QuantumStorageData> datas))
+                return false;
 
             int index = datas.FindIndex(i => i.StorageId == storageId);
-            if (index < 0) return;
+            if (index < 0) return false;
 
+            StorageComponent[] pool = GameMain.galaxy.PlanetById(planetId)?.factory?.factoryStorage?.storagePool;
+            if (pool == null || storageId <= 0 || storageId >= pool.Length || pool[storageId]?.size != QuantumStorageSize) return false;
             datas[index] = new QuantumStorageData(storageId, orbitId);
-
-            PlanetData planet = GameMain.galaxy.PlanetById(planetId);
-            FactoryStorage factoryStorage = GameMain.data.GetOrCreateFactory(planet).factoryStorage;
-            factoryStorage.storagePool[storageId] = _components[orbitId - 1];
+            pool[storageId] = _components[orbitId - 1];
+            return true;
         }
 
         internal static void SyncNewQuantumStorage(int planetId, int storageId, int orbitId)
         {
+            if (orbitId < 1 || orbitId > _components.Length || storageId <= 0) return;
+            StorageComponent[] pool = GameMain.galaxy.PlanetById(planetId)?.factory?.factoryStorage?.storagePool;
+            if (pool == null || storageId >= pool.Length || pool[storageId]?.size != QuantumStorageSize || QueryOrbitId(planetId, storageId) > 0) return;
             QuantumStorageIds.TryAddOrInsert(planetId, new QuantumStorageData(storageId, orbitId));
-            PlanetData planet = GameMain.galaxy.PlanetById(planetId);
-            FactoryStorage factoryStorage = GameMain.data.GetOrCreateFactory(planet).factoryStorage;
-            factoryStorage.storagePool[storageId] = _components[orbitId - 1];
+            pool[storageId] = _components[orbitId - 1];
         }
 
         internal static void SyncRemoveQuantumStorage(int planetId, int storageId, int orbitId) =>
             QuantumStorageIds.TryRemove(planetId, new QuantumStorageData(storageId, orbitId));
 
-        internal static void SyncQuantumStorageOrbitChange(int planetId, int storageId, int orbitId) =>
+        internal static void SyncQuantumStorageOrbitChange(int planetId, int storageId, int orbitId)
+        {
             QuantumStorageOrbitChange(planetId, storageId, orbitId);
+        }
 
         internal static void ExportPlanetQuantumStorage(int planetId, BinaryWriter w)
         {
@@ -88,7 +92,15 @@ namespace ProjectGenesis.Patches
 
             var arr = new QuantumStorageData[count];
 
-            for (var j = 0; j < count; j++) arr[j] = new QuantumStorageData(r.ReadInt32(), r.ReadInt32());
+            StorageComponent[] pool = GameMain.galaxy.PlanetById(planetId)?.factory?.factoryStorage?.storagePool;
+            for (var j = 0; j < count; j++)
+            {
+                int storageId = r.ReadInt32();
+                int orbitId = r.ReadInt32();
+                arr[j] = new QuantumStorageData(storageId, orbitId);
+                if (pool != null && storageId > 0 && storageId < pool.Length && orbitId > 0 && orbitId <= _components.Length)
+                    pool[storageId] = _components[orbitId - 1];
+            }
 
             QuantumStorageIds[planetId] = new List<QuantumStorageData>(arr);
         }

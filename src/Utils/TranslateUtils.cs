@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using CommonAPI.Systems.ModLocalization;
+using DSPCore;
 using UnityEngine;
 using static ProjectGenesis.Utils.JsonHelper;
 
@@ -37,10 +37,12 @@ namespace ProjectGenesis.Utils
             }
         }
 
-        internal static void RegisterStrings()
+        internal static string ModTextKey(string key) => ProjectGenesis.MODGUID + "." + key;
+
+        internal static void RegisterStrings(ModContext mod)
         {
-            foreach ((string key, StringProtoJson value) in StringProtoJsons)
-                LocalizationModule.RegisterTranslation(key, value.ENUS, value.ZHCN, "");
+            foreach (StringProtoJson text in StringProtoJsons.Values) mod.Text(text.Name, text.ZHCN, text.ENUS);
+            foreach (StringProtoJson text in StringModProtoJsons.Values) mod.Text(ModTextKey(text.Name), text.ZHCN, text.ENUS);
         }
 
         public static string TranslateFromJsonSpecial(this string s)
@@ -62,6 +64,9 @@ namespace ProjectGenesis.Utils
              && !StringProtoJsons.TryGetValue(s, out stringProtoJson))
                 return s;
 
+            string key = StringModProtoJsons.ContainsKey(s) ? ModTextKey(s) : s;
+            string translated = key.Translate();
+            if (translated != key) return translated;
             return Localization.isZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS;
         }
     }

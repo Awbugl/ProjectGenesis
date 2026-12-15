@@ -167,10 +167,10 @@ namespace ProjectGenesis.Patches
                             {
                                 int idx = Array.IndexOf(recipe.Results, itemId);
 
-                                count = stack * 3 * recipe.ItemCounts[idx] / recipe.ResultCounts[idx] / recipe.Results.Length / 4;
+                                count = stack * 3 * recipe.ItemCounts[0] / recipe.ResultCounts[idx] / recipe.Results.Length / 4;
                             }
 
-                            TryAddItemToPackage(9500, ref count, productRegister);
+                            TryAddItemToPackage(MoreMegaStructure.ComponentId, ref count, productRegister);
 
                             if (count <= 0) continue;
 
@@ -314,7 +314,7 @@ namespace ProjectGenesis.Patches
             slotdata[slotId].dir = IODir.Output;
             slotdata[slotId].beltId = beltId;
             slotdata[slotId].counter = 0;
-            SyncSlotData.Sync(__instance.planetId, slotId, entityId, slotdata[slotId]);
+            MultiplayerPackets.SyncSlotData(__instance.planetId, slotId, entityId, slotdata[slotId]);
         }
 
         [HarmonyPostfix]
@@ -340,7 +340,7 @@ namespace ProjectGenesis.Patches
             slotdata[slotId].beltId = beltId;
             slotdata[slotId].storageIdx = 0;
             slotdata[slotId].counter = 0;
-            SyncSlotData.Sync(__instance.planetId, slotId, entityId, slotdata[slotId]);
+            MultiplayerPackets.SyncSlotData(__instance.planetId, slotId, entityId, slotdata[slotId]);
         }
 
         [HarmonyPostfix]
@@ -368,7 +368,7 @@ namespace ProjectGenesis.Patches
             slotdata[otherSlotId].beltId = 0;
             slotdata[otherSlotId].counter = 0;
 
-            SyncSlotData.Sync(__instance.planetId, otherSlotId, otherEntityId, slotdata[otherSlotId]);
+            MultiplayerPackets.SyncSlotData(__instance.planetId, otherSlotId, otherEntityId, slotdata[otherSlotId]);
         }
 
         [HarmonyPatch(typeof(PlanetFactory), nameof(PlanetFactory.RemoveEntityWithComponents))]

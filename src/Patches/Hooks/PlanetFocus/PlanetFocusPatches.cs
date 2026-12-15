@@ -35,7 +35,7 @@ namespace ProjectGenesis.Patches
             if (!PlanetFocuses.ContainsKey(planetId)) PlanetFocuses[planetId] = new int[FocusMaxCount];
 
             PlanetFocuses[planetId][index] = focusId;
-            SyncPlanetFocusData.Sync(planetId, index, focusId);
+            MultiplayerPackets.SyncPlanetFocusData(planetId, index, focusId);
         }
 
         internal static void SyncPlanetFocus(int planetId, int index, int focusId)

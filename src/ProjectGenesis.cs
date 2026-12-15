@@ -1,22 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using HarmonyLib;
-using UnityEngine;
 using BepInEx;
-using BepInEx.Configuration;
 using BepInEx.Logging;
-using CommonAPI;
-using CommonAPI.Systems;
-using CommonAPI.Systems.ModLocalization;
-using xiaoye97;
-using crecheng.DSPModSave;
-using NebulaAPI;
-using NebulaAPI.Interfaces;
+using DSPCore;
+using HarmonyLib;
 using ProjectGenesis.Compatibility;
 using ProjectGenesis.Patches;
 using ProjectGenesis.Utils;
+using UnityEngine;
 using static ProjectGenesis.Utils.JsonDataUtils;
 using static ProjectGenesis.Utils.CopyModelUtils;
 using static ProjectGenesis.Utils.TranslateUtils;
@@ -26,144 +20,98 @@ using static ProjectGenesis.Patches.ModifyPlanetTheme;
 using static ProjectGenesis.Patches.ChemicalRecipeFcolPatches;
 using static ProjectGenesis.Compatibility.InstallationCheckPlugin;
 
-// ReSharper disable UnusedVariable
-// ReSharper disable UnusedMember.Local
-// ReSharper disable InconsistentNaming
-// ReSharper disable MemberCanBeInternal
-// ReSharper disable MemberCanBePrivate.Global
-// ReSharper disable ClassNeverInstantiated.Global
-// ReSharper disable LoopCanBePartlyConvertedToQuery
-
 namespace ProjectGenesis
 {
     [BepInPlugin(MODGUID, MODNAME, VERSION)]
-    [BepInDependency(DSPModSavePlugin.MODGUID)]
-    [BepInDependency(CommonAPIPlugin.GUID)]
-    [BepInDependency(LDBToolPlugin.MODGUID)]
-    [BepInDependency(NebulaModAPI.API_GUID)]
+    [BepInDependency(DSPCorePlugin.PluginGuid)]
     [BepInDependency(InstallationCheckPlugin.MODGUID, BepInDependency.DependencyFlags.SoftDependency)]
-    [CommonAPISubmoduleDependency(nameof(ProtoRegistry), nameof(TabSystem), nameof(LocalizationModule))]
-    [ModSaveSettings(LoadOrder = LoadOrder.Preload)]
-    public class ProjectGenesis : BaseUnityPlugin, IModCanSave, IMultiplayerModWithSettings
+    public class ProjectGenesis : BaseUnityPlugin, ICoreSaveHandler
     {
         public const string MODGUID = "org.LoShin.GenesisBook";
         public const string MODNAME = "GenesisBook";
-        public const string VERSION = "3.3.0";
+        public const string VERSION = GenesisVersion.Version;
         public const string DEBUGVERSION = "";
 
         public static bool LoadCompleted;
-
         internal static ManualLogSource logger;
-        internal static ConfigFile configFile;
         internal static UIPlanetFocusWindow PlanetFocusWindow;
-
         internal static int[] TableID;
-
         internal static string ModPath;
-
-        internal static ConfigEntry<bool> LDBToolCacheEntry, HideTechModeEntry, ShowMessageBoxEntry;
-
-        internal static ConfigEntry<int> ProductOverflowEntry;
-
-        internal static ConfigEntry<float> EmissionScaleEntry;
-
-        private Harmony Harmony;
+        internal static OptionEntry<bool> HideTechModeEntry, ShowMessageBoxEntry;
+        internal static OptionEntry<int> ProductOverflowEntry;
+        internal static OptionEntry<float> EmissionScaleEntry;
 
         public void Awake()
         {
-        #region Logger
-
             logger = Logger;
-
-            if (!BepinExVersionMatch) logger.Log(LogLevel.Error, "BepinEx Version is not 5.4.17!");
-
-            logger.Log(LogLevel.Info, "GenesisBook Awake");
-
-        #endregion Logger
-
-        #region Configs
-
-            configFile = Config;
-
-            LDBToolCacheEntry = Config.Bind("config", "UseLDBToolCache", false,
-                "Enable LDBTool Cache, which allows you use config to fix some compatibility issues.\n启用LDBTool缓存，允许使用配置文件修复部分兼容性问题");
-
-            HideTechModeEntry = Config.Bind("config", "HideTechMode", true,
-                "Enable Tech Exploration Mode, which will hide locked techs in tech tree.\n启用科技探索模式，启用后将隐藏未解锁的科技");
-
-            ShowMessageBoxEntry = Config.Bind("config", "ShowMessageBox", true, "Show message when GenesisBook is loaded.\n首次加载时的提示信息");
-
-            ProductOverflowEntry = Config.Bind("config", "ProductOverflow", 0,
-                "Changing the condition for stopping production of some recipes from single product pile up to all product pile up.\n将部分配方停止生产的条件由单产物堆积改为所有产物均堆积");
-
-            EmissionScaleEntry = Config.Bind("config", "EmissionScale", 1f,
-                "Multiplier of emission injected into planet atmosphere pool when burning fuel (0 to disable).\n排污倍率：燃料燃烧注入大气池的排放物倍率（0 为关闭排污）");
-
-            Config.Save();
-
-        #endregion Configs
-
-        #region ResourceData
+            if (!BepinExVersionMatch) logger.LogError("BepinEx Version is not 5.4.17!");
+            logger.LogInfo("GenesisBook Awake");
 
             var executingAssembly = Assembly.GetExecutingAssembly();
-
             ModPath = Path.GetDirectoryName(executingAssembly.Location);
+            ModContext mod = DspCore.Mod(MODGUID, ModPath, executingAssembly, Config);
+            RegisterStrings(mod);
+            RegisterOptions(mod);
 
-            var resources_models = new ResourceData("org.LoShin.GenesisBook", "genesis-models", ModPath);
-            resources_models.LoadAssetBundle("genesis-models");
-            ProtoRegistry.AddResource(resources_models);
+            mod.MountResourceAssembly(executingAssembly, "ProjectGenesis.assets.sprite.", "Assets/texpack/");
+            mod.MountAssetBundle("genesis-models", "Assets/genesis-models/", "Assets/genesis-models");
+            mod.MountAssetBundle("genesis-models-lab", "Assets/genesis-models-lab/", "Assets/genesis-models");
+            SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vein Stone",
+                Resources.Load<Shader>("Assets/genesis-models/shaders/PBR Standard Vein Stone COLOR"));
+            SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vein Metal",
+                Resources.Load<Shader>("Assets/genesis-models/shaders/PBR Standard Vein Metal COLOR"));
+            SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vertex Toggle Lab",
+                Resources.Load<Shader>("Assets/genesis-models-lab/shaders/PBR Standard Vertex Toggle Lab REPLACE"));
 
-            var resources_lab = new ResourceData("org.LoShin.GenesisBook", "genesis-models-lab", ModPath);
-            resources_lab.LoadAssetBundle("genesis-models-lab");
-            ProtoRegistry.AddResource(resources_lab);
+            Saves.Register(MODGUID, this, CoreLoadOrder.Preload, new DspModSaveImport(Import) { MaxBlockBytes = 64L * 1024 * 1024 });
+            Multiplayer.RegisterModSync(MODGUID, VERSION, Export, Import);
+            MultiplayerPackets.Register();
+            MegaAssemblerPatches.RegisterBlueprints();
 
-            Shader stoneVeinShader =
-                resources_models.bundle.LoadAsset<Shader>("Assets/genesis-models/shaders/PBR Standard Vein Stone COLOR.shader");
-            SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vein Stone", stoneVeinShader);
-
-            Shader metalVeinShader =
-                resources_models.bundle.LoadAsset<Shader>("Assets/genesis-models/shaders/PBR Standard Vein Metal COLOR.shader");
-            SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vein Metal", metalVeinShader);
-
-            Shader labToggleShader =
-                resources_lab.bundle.LoadAsset<Shader>("Assets/genesis-models/shaders/PBR Standard Vertex Toggle Lab REPLACE.shader");
-            SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vertex Toggle Lab", labToggleShader);
-
-        #endregion ResourceData
-
-        #region NebulaModAPI
-
-            NebulaModAPI.RegisterPackets(executingAssembly);
-
-            NebulaModAPI.OnPlanetLoadRequest += planetId =>
-            {
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new GenesisBookPlanetLoadRequest(planetId));
-            };
-
-            NebulaModAPI.OnPlanetLoadFinished += GenesisBookPlanetDataProcessor.ProcessBytesLater;
-
-        #endregion NebulaModAPI
-
-            Harmony = new Harmony(MODGUID);
-
+            var harmony = new Harmony(MODGUID);
             foreach (Type type in executingAssembly.GetTypes())
                 if (type.Namespace?.StartsWith("ProjectGenesis.Patches", StringComparison.Ordinal) == true)
-                    Harmony.PatchAll(type);
+                    harmony.PatchAll(type);
 
-            TableID = new int[]
+            harmony.PatchAll(typeof(ProjectGenesis));
+            Icons.FromResources(MODGUID + ".chemical", MODGUID, "Assets/texpack/T基础化工");
+            Icons.FromResources(MODGUID + ".defense", MODGUID, "Assets/texpack/O防御");
+            TableID = new[]
             {
-                TabSystem.RegisterTab($"{MODGUID}:{MODGUID}Tab2",
-                    new TabData("化工页面".TranslateFromJsonSpecial(), "Assets/texpack/T基础化工")),
-                TabSystem.RegisterTab($"{MODGUID}:{MODGUID}Tab3", new TabData("防御页面".TranslateFromJsonSpecial(), "Assets/texpack/O防御")),
+                mod.AddTab(MODGUID + ".chemical", ModTextKey("化工页面"), MODGUID + ".chemical").Value,
+                mod.AddTab(MODGUID + ".defense", ModTextKey("防御页面"), MODGUID + ".defense").Value,
             };
 
-            RegisterStrings();
-            ModifyVeinData();
-
-            LDBTool.PreAddDataAction += PreAddDataAction;
-            LDBTool.PostAddDataAction += PostAddDataAction;
-
+            mod.Data(data =>
+            {
+                AddCopiedModelProto(data);
+                ImportJson(data, TableID);
+            });
+            mod.DataUpdates(data =>
+            {
+                ModifyVeinData();
+                AddEffectEmitterProto();
+                ModifyPlanetThemeDataVanilla();
+                ModifyUpgradeTeches();
+                PrefabDescPostFix();
+            });
+            GigaStationsUpdated.Register(mod);
+            MoreMegaStructure.Register(mod);
+            mod.DataFinalFixes(data => FinalizeProtos(), after: new[] { GigaStationsUpdated.GUID, MoreMegaStructure.GUID });
             LoadCompleted = true;
+        }
+
+        private static void RegisterOptions(ModContext mod)
+        {
+            OptionSection options = mod.OptionsSection("config", MODNAME);
+            HideTechModeEntry = options.BindBool("HideTechMode", true, "HideTechModeAdditionalText".TranslateFromJsonSpecial(),
+                new OptionUi(DisplayName: "HideTechMode".TranslateFromJsonSpecial()));
+            ShowMessageBoxEntry = options.BindBool("ShowMessageBox", true, "ShowMessageBoxAdditionalText".TranslateFromJsonSpecial(),
+                new OptionUi(DisplayName: "ShowMessageBox".TranslateFromJsonSpecial()));
+            ProductOverflowEntry = options.BindIntRange("ProductOverflow", 0, "ProductOverflowAdditionalText".TranslateFromJsonSpecial(),
+                0, 2, new OptionUi(DisplayName: "ProductOverflow".TranslateFromJsonSpecial()));
+            EmissionScaleEntry = options.BindFloat("EmissionScale", 1f, "EmissionScaleAdditionalText".TranslateFromJsonSpecial(),
+                new OptionUi(DisplayName: "EmissionScale".TranslateFromJsonSpecial()));
         }
 
         public void Export(BinaryWriter w)
@@ -179,7 +127,7 @@ namespace ProjectGenesis
 
         public void Import(BinaryReader r)
         {
-            int version = r.ReadInt32();
+            r.ReadInt32(); // 存档版本号
             MegaAssemblerPatches.Import(r);
             PlanetFocusPatches.Import(r);
             QuantumStoragePatches.Import(r);
@@ -198,47 +146,22 @@ namespace ProjectGenesis
             PlanetAtmospherePatches.IntoOtherSave();
         }
 
-        public string Version => VERSION;
-
-        public bool CheckVersion(string hostVersion, string clientVersion) => hostVersion.Equals(clientVersion);
-
-        private void PreAddDataAction()
+        private static void FinalizeProtos()
         {
-            LDB.items.OnAfterDeserialize();
-            ModifyPlanetThemeDataVanilla();
-            AddCopiedModelProto();
-            AddEffectEmitterProto();
-            ImportJson(TableID);
-            ModifyUpgradeTeches();
-        }
-
-        private void PostAddDataAction()
-        {
-            //飞行舱拆除
-            VegeProto vegeProto = LDB.veges.Select(9999);
-            vegeProto.MiningItem = new[]
-            {
-                ProtoID.I铁块, ProtoID.I铜块, ProtoID.I铝块,
-            };
-            vegeProto.MiningCount = new[]
-            {
-                100, 100, 100,
-            };
-            vegeProto.MiningChance = new float[]
-            {
-                1, 1, 1,
-            };
-            vegeProto.Preload();
+            MegaAssemblerPatches.RegisterRecipeTypes();
+            VegeProto capsule = LDB.veges.Select(9999);
+            capsule.MiningItem = new[] { ProtoID.I铁块, ProtoID.I铜块, ProtoID.I铝块 };
+            capsule.MiningCount = new[] { 100, 100, 100 };
+            capsule.MiningChance = new[] { 1f, 1f, 1f };
+            capsule.Preload();
 
             LabComponent.matrixPoints = new int[9];
-
             LabComponent.matrixIds = new[]
             {
                 ProtoID.I电磁矩阵, ProtoID.I能量矩阵, ProtoID.I结构矩阵, ProtoID.I信息矩阵,
                 ProtoID.I引力矩阵, ProtoID.I宇宙矩阵, ProtoID.I玻色矩阵, ProtoID.I耗散矩阵,
                 ProtoID.I奇点矩阵,
             };
-
             LabComponent.matrixShaderStates = new[]
             {
                 0.0f, 11111.2f, 22222.2f, 33333.2f,
@@ -246,15 +169,32 @@ namespace ProjectGenesis
                 88888.2f, 99999.2f,
             };
 
-            LDB.items.OnAfterDeserialize();
-            LDB.recipes.OnAfterDeserialize();
-            LDB.techs.OnAfterDeserialize();
-            LDB.models.OnAfterDeserialize();
-            LDB.milestones.OnAfterDeserialize();
-            LDB.journalPatterns.OnAfterDeserialize();
-            LDB.themes.OnAfterDeserialize();
-            LDB.veins.OnAfterDeserialize();
+            ApplyGoalsChild();
+            ModifyEnemyHpUpgrade();
+            SetMinerMk2Color();
+            SetChemicalRecipeFcol();
+            SetEffectEmitterProto();
+            VFEffectEmitter.Init();
 
+            foreach (TechProto tech in LDB.techs.dataArray)
+            {
+                if (tech.PreTechsImplicit != null && tech.PreTechs != null)
+                    tech.PreTechsImplicit = tech.PreTechsImplicit.Except(tech.PreTechs).ToArray();
+                if (tech.UnlockRecipes != null) tech.UnlockRecipes = tech.UnlockRecipes.Distinct().ToArray();
+            }
+
+            RefreshVanillaProtos();
+            UIBuildMenu.staticLoaded = false;
+            UIBuildMenu.StaticLoad();
+        }
+
+        // DSPCore 在最终数据回调后才装载资源包模型并重建物品缓存。
+        [HarmonyPatch(typeof(VFPreload), nameof(VFPreload.InvokeOnLoadWorkEnded))]
+        [HarmonyPostfix, HarmonyAfter(DSPCorePlugin.PluginGuid)]
+        private static void RefreshGenesisCaches()
+        {
+            ModelPostFix();
+            GigaStationsUpdated.ApplyCollectorPower();
             if (GameMain.instance != null)
             {
                 GameMain.instance.CreateGPUInstancing();
@@ -262,111 +202,51 @@ namespace ProjectGenesis
                 GameMain.instance.CreateStarmapGPUInstancing();
             }
 
-            PrefabDescPostFix();
-            ModelPostFix();
-
-            ProtoPreload();
-
-            ApplyGoalsChild();
-            ModifyEnemyHpUpgrade();
-            SetMinerMk2Color();
-            SetChemicalRecipeFcol();
-            SetEffectEmitterProto();
-
-            VFEffectEmitter.Init();
-
-            ItemProto.InitFuelNeeds();
-            ItemProto.InitTurretNeeds();
-            ItemProto.InitFluids();
-            ItemProto.InitTurrets();
-            ItemProto.InitEnemyDropTables();
-            ItemProto.InitConstructableItems();
-            ItemProto.InitItemIds();
-            ItemProto.InitItemIndices();
-            ItemProto.InitMechaMaterials();
-            ItemProto.InitFighterIndices();
-            ItemProto.InitPowerFacilityIndices();
-            ItemProto.InitProductionMask();
-            ModelProto.InitMaxModelIndex();
-            ModelProto.InitModelIndices();
-            ModelProto.InitModelOrders();
-            RecipeProto.InitFractionatorNeeds();
-            SignalProtoSet.InitSignalKeyIdPairs();
-            RaycastLogic.LoadStatic();
-
             ref int[] turretNeed = ref ItemProto.turretNeeds[(int)EAmmoType.Bullet];
             turretNeed[1] = ProtoID.I钢芯弹箱;
             turretNeed[2] = ProtoID.I超合金弹箱;
-
             ItemProto.stationCollectorId = ProtoID.I轨道采集器;
             ItemProto.kFuelAutoReplenishIds = FuelRodPatches.FuelRods;
-
             ItemPostFix();
+            if (MoreMegaStructure.Installed && LDB.items.Select(MoreMegaStructure.ComponentId) is ItemProto component)
+                component.isRaw = true;
 
             StorageComponent.staticLoaded = false;
             StorageComponent.LoadStatic();
-
-            UIBuildMenu.staticLoaded = false;
-            UIBuildMenu.StaticLoad();
-
-            SpaceSector.PrefabDescByModelIndex = null;
-            SpaceSector.InitPrefabDescArray();
-
-            PlanetFactory.PrefabDescByModelIndex = null;
-            PlanetFactory.InitPrefabDescArray();
 
             ref MechaMaterialSetting material = ref Configs.builtin.mechaArmorMaterials[21];
             material.itemId = ProtoID.I铌块;
             material.density = 8.57f;
             material.durability = 4.35f;
-
-            DevFunction();
         }
 
-        private static void DevFunction()
+        // DSPCore 会预加载已注册的原型。原地修改的原版数据须在它重建图标和配方缓存前刷新。
+        private static void RefreshVanillaProtos()
         {
-            // JsonHelper.ExportAsJson(@"D:\Git\ProjectGenesis\data");
-
-            // GenerateRecipeTexture(@"D:\Git\ProjectGenesis\assets\texture\化工厂渲染索引-new.png");
-        }
-
-        private static void ProtoPreload()
-        {
+            var registered = new HashSet<object>(Protos.GetAll().Select(entry => entry.Proto));
             foreach (MilestoneProto milestone in LDB.milestones.dataArray) milestone.Preload();
-
             foreach (JournalPatternProto journalPattern in LDB.journalPatterns.dataArray) journalPattern.Preload();
-
             foreach (VeinProto proto in LDB.veins.dataArray) proto.Preload();
+            foreach (TechProto tech in LDB.techs.dataArray)
+                if (!registered.Contains(tech)) tech.Preload();
 
-            foreach (TechProto proto in LDB.techs.dataArray) proto.Preload();
-
-            for (var i = 0; i < LDB.items.dataArray.Length; ++i)
+            foreach (ItemProto item in LDB.items.dataArray)
             {
-                ItemProto itemProto = LDB.items.dataArray[i];
-                itemProto.recipes = null;
-                itemProto.rawMats = null;
-                itemProto.Preload(i);
+                item.recipes = null;
+                item.rawMats = null;
             }
-
-            for (var i = 0; i < LDB.recipes.dataArray.Length; ++i) LDB.recipes.dataArray[i].Preload(i);
-
-            foreach (TechProto proto in LDB.techs.dataArray)
+            for (int i = 0; i < LDB.items.dataArray.Length; i++)
             {
-                proto.PreTechsImplicit = proto.PreTechsImplicit.Except(proto.PreTechs).ToArray();
-                proto.UnlockRecipes = proto.UnlockRecipes.Distinct().ToArray();
-                proto.Preload2();
+                ItemProto item = LDB.items.dataArray[i];
+                if (!registered.Contains(item)) item.Preload(i);
             }
-        }
-
-        internal static void SetConfig(bool currentLDBToolCache, bool currentHideTechMode, bool currentShowMessageBox,
-            int currentProductOverflow)
-        {
-            LDBToolCacheEntry.Value = currentLDBToolCache;
-            HideTechModeEntry.Value = currentHideTechMode;
-            ShowMessageBoxEntry.Value = currentShowMessageBox;
-            ProductOverflowEntry.Value = currentProductOverflow;
-            logger.LogInfo("SettingChanged");
-            configFile.Save();
+            for (int i = 0; i < LDB.recipes.dataArray.Length; i++)
+            {
+                RecipeProto recipe = LDB.recipes.dataArray[i];
+                if (!registered.Contains(recipe)) recipe.Preload(i);
+            }
+            foreach (TechProto tech in LDB.techs.dataArray)
+                if (!registered.Contains(tech)) tech.Preload2();
         }
 
         internal static void LogInfo(object data) => logger.LogInfo(data);

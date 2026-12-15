@@ -56,13 +56,13 @@
   },
   {
     "Name": "ProductOverflow",
-    "ZHCN": "配方堆积逻辑",
-    "ENUS": "Recipe Stacking logic"
+    "ZHCN": "配方堆积逻辑（0 默认，1 全开，2 全关）",
+    "ENUS": "Product overflow (0 default, 1 all on, 2 all off)"
   },
   {
-    "Name": "UseLDBToolCache",
-    "ZHCN": "使用LDB工具缓存",
-    "ENUS": "Use LDBTool cache"
+    "Name": "EmissionScale",
+    "ZHCN": "排污倍率",
+    "ENUS": "Emission multiplier"
   },
   {
     "Name": "HideTechMode",
@@ -80,9 +80,9 @@
     "ENUS": "(Whether to change the condition for stopping production of some recipes from single product pile up to all product pile up)"
   },
   {
-    "Name": "UseLDBToolCacheAdditionalText",
-    "ZHCN": "（可在配置文件中手动修改冲突的MOD物品ID，但启动速度减慢，需要重启游戏才可生效）",
-    "ENUS": "(Allow manually modify the conflicting MOD item ID in the configuration file, but the startup speed is slowed down, need to restart the game to take effect)"
+    "Name": "EmissionScaleAdditionalText",
+    "ZHCN": "调整燃料燃烧产生的大气排放量，设为 0 可关闭排污。",
+    "ENUS": "Scales atmospheric emissions from burning fuel. Set to 0 to disable emissions."
   },
   {
     "Name": "HideTechModeAdditionalText",
@@ -91,7 +91,7 @@
   },
   {
     "Name": "ShowMessageBoxAdditionalText",
-    "ZHCN": "（在MOD加载完成后禁用弹窗显示创世之书的额外信息）",
+    "ZHCN": "加载完成后显示创世之书的提示信息。",
     "ENUS": "(Show messagebox about additional information after GenesisBook mod loaded)"
   },
   {

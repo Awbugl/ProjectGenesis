@@ -53,8 +53,7 @@ namespace ProjectGenesis
         [JsonProperty("dependencies")]
         public string[] Dependencies { get; set; } =
         {
-            "CommonAPI-CommonAPI-1.6.7", "nebula-NebulaMultiplayerModApi-2.1.0", "starfi5h-ErrorAnalyzer-1.3.3",
-            "Shad0wlife-AssemblerUI-3.0.0",
+            "MengLei-DSPCore-0.1.0",
         };
 
         internal static ManifestObject DebugObject()

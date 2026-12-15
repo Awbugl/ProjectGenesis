@@ -1,5 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using DSPCore;
 
 namespace ProjectGenesis.Patches
 {
@@ -60,9 +62,22 @@ namespace ProjectGenesis.Patches
 
         private static void ReInitAll() => Slotdata.Clear();
 
-        internal static bool ContainsRecipeTypeRevert(ERecipeType recipetype, ERecipeType filter) => ContainsRecipeType(filter, recipetype);
+        internal static void RegisterRecipeTypes()
+        {
+            var recipes = LDB.recipes.dataArray.ToLookup(recipe => (int)recipe.Type, recipe => recipe.ID);
+            foreach (Utils.ERecipeType type in System.Enum.GetValues(typeof(Utils.ERecipeType)))
+            {
+                if (type < Utils.ERecipeType.标准制造 || type == Utils.ERecipeType.Research) continue;
+                int value = (int)type;
+                GameEnums.RegisterRecipeType(ProjectGenesis.MODGUID + ".recipe." + value, ProjectGenesis.MODGUID,
+                    type.ToString(), recipeIds: recipes[value].ToArray(), customEnumValue: value);
+                if (type == Utils.ERecipeType.所有制造 || type == Utils.ERecipeType.所有化工 ||
+                    type == Utils.ERecipeType.复合制造 || type == Utils.ERecipeType.所有熔炉)
+                    GameEnums.RegisterRecipeTypeMatcher((ERecipeType)value, recipe => ContainsRecipeType((ERecipeType)value, recipe));
+            }
+        }
 
-        internal static bool ContainsRecipeType(ERecipeType filter, ERecipeType recipetype)
+        private static bool ContainsRecipeType(ERecipeType filter, ERecipeType recipetype)
         {
             var type = (Utils.ERecipeType)recipetype;
 
