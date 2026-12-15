@@ -50,6 +50,8 @@ namespace ProjectGenesis
             var executingAssembly = Assembly.GetExecutingAssembly();
             ModPath = Path.GetDirectoryName(executingAssembly.Location);
             ModContext mod = DspCore.Mod(MODGUID, ModPath, executingAssembly, Config);
+            mod.ClaimExclusiveDomain(ExclusiveDomains.VanillaOverhaul,
+                "GenesisBook total overhaul of vanilla items, recipes, veins, planets, and tech tree");
             RegisterStrings(mod);
             RegisterOptions(mod);
 
