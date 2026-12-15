@@ -47,6 +47,10 @@ namespace ProjectGenesis.Utils
                 else data.Register(typeof(GoalProto), json.ToProto());
             }
 
+            // 0.10.35: move the vanilla Dark Fog graviton lens out of occupied GenesisBook grid slots
+            if (LDB.items.Exist(ProtoID.I黑雾引力透镜)) LDB.items.Select(ProtoID.I黑雾引力透镜).GridIndex = GetTableID(4717);
+            if (LDB.recipes.Exist(ProtoID.R黑雾引力透镜)) LDB.recipes.Select(ProtoID.R黑雾引力透镜).GridIndex = GetTableID(4717);
+
             int GetTableID(int gridIndex)
             {
                 if (gridIndex >= 4000) return (tableID[1] - 4) * 1000 + gridIndex;
