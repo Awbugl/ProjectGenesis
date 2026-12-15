@@ -43,7 +43,7 @@ or open an issue via [GitHub](https://github.com/Awbugl/ProjectGenesis).
 
 ### 手动安装
 
-先安装 [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) 和 `MengLei-DSPCore`，再解压创世之书。单人游戏只需这两个前置。使用 Nebula 联机时，房主和客户端都要安装 DSPCore 的 Nebula 适配器和相同版本的创世之书。
+先安装 [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) 和 `DSPModding-DSPCore`，再解压创世之书。单人游戏只需这两个前置。使用 Nebula 联机时，房主和客户端都要安装 DSPCore 的 Nebula 适配器和相同版本的创世之书。
 
 载入旧版创世存档时，请保留同名的 `.moddsv` 文件。DSPCore 会在缺少创世存档数据时从中读取。
 
@@ -103,7 +103,7 @@ If you can see the new **GenesisBook** logo, then the mod is installed successfu
 
 ### Install manually
 
-Install [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) and `MengLei-DSPCore`, then download GenesisBook. For Nebula multiplayer, the host and clients also need the DSPCore Nebula adapter and matching versions of GenesisBook.
+Install [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) and `DSPModding-DSPCore`, then download GenesisBook. For Nebula multiplayer, the host and clients also need the DSPCore Nebula adapter and matching versions of GenesisBook.
 
 Keep the matching `.moddsv` file when loading an older GenesisBook save. DSPCore reads it if the save has no GenesisBook data block.
 
