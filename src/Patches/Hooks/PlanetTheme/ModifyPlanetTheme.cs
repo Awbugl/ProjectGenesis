@@ -126,11 +126,11 @@ namespace ProjectGenesis.Patches
             {
                 theme.SetVeinDistribution((int)EVeinType.Iron, 0, 0f, 0f);
                 if (theme.ID == 12) theme.SetVeinDistribution((int)EVeinType.Copper, 0, 0f, 0f);
-                theme.SetVeinDistribution((int)EVeinType.Aluminum, 0, 0f, 0f);
+                theme.SetVeinDistribution((int)AddVeinPatches.Aluminum, 0, 0f, 0f);
             }
             else
             {
-                theme.SetVeinDistribution((int)EVeinType.Aluminum,
+                theme.SetVeinDistribution((int)AddVeinPatches.Aluminum,
                     (At(theme.VeinSpot, 0) + At(theme.VeinSpot, 1)) / 2,
                     (At(theme.VeinCount, 0) + At(theme.VeinCount, 1)) / 2,
                     (At(theme.VeinOpacity, 0) + At(theme.VeinOpacity, 1)) / 2);

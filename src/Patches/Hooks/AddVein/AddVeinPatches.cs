@@ -16,31 +16,38 @@ namespace ProjectGenesis.Patches
 {
     public static partial class AddVeinPatches
     {
-        internal const sbyte VeinTypeCount = (sbyte)EVeinType.Tholin + 1;
+        internal const EVeinType Aluminum = (EVeinType)15;
+        internal const EVeinType Radioactive = (EVeinType)16;
+        internal const EVeinType Niobium = (EVeinType)17;
+        internal const EVeinType Sulfur = (EVeinType)18;
+        internal const EVeinType Salt = (EVeinType)19;
+        internal const EVeinType Tholin = (EVeinType)20;
+
+        internal static int VeinTypeCount => Math.Max((int)Tholin + 1, Veins.GetVeinTypeCount());
 
         internal static void RegisterVeins(ModContext mod)
         {
             // 存档、主题表和 Galactic Scale 都按固定编号识别矿种。先检查显式占位，避免 DSPCore 回退到其他编号。
             foreach ((int id, VeinDescriptor vein) in Veins.GetAll())
-                if (id >= (int)EVeinType.Aluminum && id < VeinTypeCount && vein.PreferredVeinId == id && vein.OwnerModGuid != mod.Guid)
+                if (id >= (int)Aluminum && id <= (int)Tholin && vein.PreferredVeinId == id && vein.OwnerModGuid != mod.Guid)
                     throw new InvalidOperationException($"GenesisBook vein ID {id} is reserved by {vein.OwnerModGuid}:{vein.Id}");
 
             mod.AddVein("aluminum", "铝矿脉", "I铝矿", ProtoID.I铝矿, new Color(0.538f, 0.538f, 0.538f),
-                "Assets/texpack/V铝矿脉", "lvkm", preferredVeinId: (int)EVeinType.Aluminum, miningEffect: 25, configure: PreloadVein);
+                "Assets/texpack/V铝矿脉", "lvkm", preferredVeinId: (int)Aluminum, miningEffect: 25, configure: PreloadVein);
             mod.AddVein("radioactive", "放射性矿脉", "I放射性矿物", ProtoID.I放射性矿物, EffectColors[35],
-                "Assets/texpack/V放射晶体矿脉", "fsxkm", preferredVeinId: (int)EVeinType.Radioactive, miningTime: 90,
+                "Assets/texpack/V放射晶体矿脉", "fsxkm", preferredVeinId: (int)Radioactive, miningTime: 90,
                 miningEffect: 35, modelIndex: 2, configure: PreloadVein);
             mod.AddVein("niobium", "铌矿脉", "I铌矿", ProtoID.I铌矿, new Color(0.113f, 0.130f, 0.140f),
-                "Assets/texpack/V铌矿脉", "wukm", preferredVeinId: (int)EVeinType.Niobium, miningTime: 120,
+                "Assets/texpack/V铌矿脉", "wukm", preferredVeinId: (int)Niobium, miningTime: 120,
                 miningEffect: 34, showInSandbox: false, configure: PreloadVein);
             mod.AddVein("sulfur", "硫矿脉", "I硫矿", ProtoID.I硫矿, EffectColors[36],
-                "Assets/texpack/V硫矿脉", "liukm", preferredVeinId: (int)EVeinType.Sulfur, miningTime: 90,
+                "Assets/texpack/V硫矿脉", "liukm", preferredVeinId: (int)Sulfur, miningTime: 90,
                 miningEffect: 36, showInSandbox: false, configure: PreloadVein);
             mod.AddVein("fluorite", "萤石矿脉", "I萤石", ProtoID.I萤石, EffectColors[37],
-                "Assets/texpack/V萤石矿脉", "yskm", preferredVeinId: (int)EVeinType.Salt, miningTime: 30,
+                "Assets/texpack/V萤石矿脉", "yskm", preferredVeinId: (int)Salt, miningTime: 30,
                 miningEffect: 37, modelIndex: 2, showInSandbox: false, configure: PreloadVein);
             mod.AddVein("tholin", "托林矿脉", "I焦油", ProtoID.I焦油, EffectColors[38],
-                "Assets/texpack/V托林矿脉", "tlkm", preferredVeinId: (int)EVeinType.Tholin, miningTime: 90,
+                "Assets/texpack/V托林矿脉", "tlkm", preferredVeinId: (int)Tholin, miningTime: 90,
                 miningEffect: 38, modelIndex: 2, showInSandbox: false, configure: PreloadVein);
         }
 
@@ -159,8 +166,8 @@ namespace ProjectGenesis.Patches
 
         public static void InitBirthVeinVectors(PlanetAlgorithm algorithm)
         {
-            algorithm.veinVectorTypes[2] = PlanetModelingManager.veinProtos.Length > (int)EVeinType.Aluminum
-                ? EVeinType.Aluminum : EVeinType.Iron;
+            algorithm.veinVectorTypes[2] = PlanetModelingManager.veinProtos.Length > (int)Aluminum
+                ? Aluminum : EVeinType.Iron;
             algorithm.veinVectors[2] = algorithm.planet.birthResourcePoint2;
             algorithm.veinVectorTypes[3] = EVeinType.Coal;
             algorithm.veinVectors[3] = algorithm.planet.birthResourcePoint3;

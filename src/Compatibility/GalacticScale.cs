@@ -36,19 +36,18 @@ namespace ProjectGenesis.Compatibility
                 GSThemeModify.ModifyTheme(ref theme);
             }
 
-            GSVeinType.saneVeinTypes["Aluminum"] = (EVeinType)15;
-            GSVeinType.saneVeinTypes["Radioactive"] = (EVeinType)16;
-            GSVeinType.saneVeinTypes["Niobium"] = (EVeinType)17;
-            GSVeinType.saneVeinTypes["Sulfur"] = (EVeinType)18;
-            GSVeinType.saneVeinTypes["Salt"] = (EVeinType)19;
-            GSVeinType.saneVeinTypes["Tholin"] = (EVeinType)20;
+            RegisterVein(nameof(AddVeinPatches.Aluminum), AddVeinPatches.Aluminum);
+            RegisterVein(nameof(AddVeinPatches.Radioactive), AddVeinPatches.Radioactive);
+            RegisterVein(nameof(AddVeinPatches.Niobium), AddVeinPatches.Niobium);
+            RegisterVein(nameof(AddVeinPatches.Sulfur), AddVeinPatches.Sulfur);
+            RegisterVein(nameof(AddVeinPatches.Salt), AddVeinPatches.Salt);
+            RegisterVein(nameof(AddVeinPatches.Tholin), AddVeinPatches.Tholin);
 
-            GSVeinType.insaneVeinTypes[(EVeinType)15] = "Aluminum";
-            GSVeinType.insaneVeinTypes[(EVeinType)16] = "Radioactive";
-            GSVeinType.insaneVeinTypes[(EVeinType)17] = "Niobium";
-            GSVeinType.insaneVeinTypes[(EVeinType)18] = "Sulfur";
-            GSVeinType.insaneVeinTypes[(EVeinType)19] = "Salt";
-            GSVeinType.insaneVeinTypes[(EVeinType)20] = "Tholin";
+            void RegisterVein(string name, EVeinType type)
+            {
+                GSVeinType.saneVeinTypes[name] = type;
+                GSVeinType.insaneVeinTypes[type] = name;
+            }
 
             HarmonyPatch.Patch(AccessTools.Method(assembly.GetType("GalacticScale.GS2"), "SetPlanetTheme"), null,
                 new HarmonyMethod(typeof(GalacticScale), nameof(SetPlanetTheme_Postfix)),
@@ -336,10 +335,12 @@ namespace ProjectGenesis.Compatibility
 
             matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15));
 
-            matcher.SetOperandAndAdvance(AddVeinPatches.VeinTypeCount);
+            matcher.SetAndAdvance(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }
+
+        private static int GetVeinArrayLength() => AddVeinPatches.VeinTypeCount + 1;
 
         public static IEnumerable<CodeInstruction> DisableVeins_Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -347,13 +348,13 @@ namespace ProjectGenesis.Compatibility
 
             matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)16));
 
-            int veinTypeArrayLength = AddVeinPatches.VeinTypeCount + 1;
+            var length = AccessTools.Method(typeof(GalacticScale), nameof(GetVeinArrayLength));
 
-            matcher.SetOperandAndAdvance(veinTypeArrayLength);
+            matcher.SetAndAdvance(OpCodes.Call, length);
 
             matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)16));
 
-            matcher.SetOperandAndAdvance(veinTypeArrayLength);
+            matcher.SetAndAdvance(OpCodes.Call, length);
 
             return matcher.InstructionEnumeration();
         }
@@ -396,7 +397,7 @@ namespace ProjectGenesis.Compatibility
             object addLabel = matcher.Clone().MatchBack(false, new CodeMatch(OpCodes.Brfalse)).Operand;
 
             matcher.Advance(2).InsertAndAdvance(new CodeInstruction(OpCodes.Beq, addLabel), new CodeInstruction(OpCodes.Ldloc_S, index),
-                new CodeInstruction(OpCodes.Ldc_I4_S, AddVeinPatches.VeinTypeCount));
+                new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount))));
 
             return matcher.InstructionEnumeration();
         }
@@ -427,7 +428,7 @@ namespace ProjectGenesis.Compatibility
                     AccessTools.Method(typeof(AddVeinPatches), nameof(AddVeinPatches.OnStarDataSet_ChangeVeinData_IndexPatches))),
                 new CodeInstruction(OpCodes.Stloc_S, index));
 
-            matcher.Advance(1).SetOperandAndAdvance(AddVeinPatches.VeinTypeCount);
+            matcher.Advance(1).SetAndAdvance(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }

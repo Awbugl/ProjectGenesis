@@ -44,7 +44,7 @@ namespace ProjectGenesis.Patches
             object addLabel = matcher.Clone().MatchBack(false, new CodeMatch(OpCodes.Bne_Un)).Operand;
 
             matcher.Advance(2).InsertAndAdvance(new CodeInstruction(OpCodes.Beq, addLabel), new CodeInstruction(OpCodes.Ldloc_S, index),
-                new CodeInstruction(OpCodes.Ldc_I4_S, VeinTypeCount));
+                new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(VeinTypeCount))));
 
             return matcher.InstructionEnumeration();
         }
@@ -77,7 +77,7 @@ namespace ProjectGenesis.Patches
                     AccessTools.Method(typeof(AddVeinPatches), nameof(OnStarDataSet_ChangeVeinData_IndexPatches))),
                 new CodeInstruction(OpCodes.Stloc_S, index));
 
-            matcher.Advance(1).SetOperandAndAdvance(VeinTypeCount);
+            matcher.Advance(1).SetAndAdvance(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(VeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }

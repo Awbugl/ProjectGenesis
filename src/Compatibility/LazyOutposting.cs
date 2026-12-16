@@ -49,7 +49,7 @@ namespace ProjectGenesis.Compatibility
 
         public static List<EVeinType> Patch_Method_validTargets(List<EVeinType> validTargets)
         {
-            validTargets.Add(EVeinType.Aluminum);
+            validTargets.Add(Patches.AddVeinPatches.Aluminum);
 
             return validTargets;
         }

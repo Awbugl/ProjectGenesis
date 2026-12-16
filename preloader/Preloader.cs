@@ -19,25 +19,6 @@ namespace ProjectGenesis
         private static FieldDefinition GetFieldByName(this TypeDefinition type, string name) =>
             type.Fields.FirstOrDefault(t => t.Name == name);
 
-        private static void AddEnumField(this TypeDefinition type, string name, byte value)
-        {
-            if (type.GetFieldByName("value__")?.FieldType.MetadataType != MetadataType.Byte)
-                throw new InvalidOperationException($"Expected byte enum {type.FullName}");
-
-            FieldDefinition existing = type.Fields.FirstOrDefault(f => f.Name == name || object.Equals(f.Constant, value));
-            if (existing != null)
-            {
-                if (existing.Name == name && existing.IsLiteral && object.Equals(existing.Constant, value)) return;
-
-                throw new InvalidOperationException($"Conflicting enum member {type.FullName}.{name} = {value}");
-            }
-
-            const FieldAttributes fieldAttributes =
-                FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.Public | FieldAttributes.HasDefault;
-
-            type.Fields.Add(new FieldDefinition(name, fieldAttributes, type) { Constant = value, });
-        }
-
         internal static void AddTypeField(this AssemblyDefinition assembly, string typeName, string oriFieldName, string newFieldName,
             bool notSerialized = false)
         {
@@ -64,20 +45,6 @@ namespace ProjectGenesis
 
         public static void Patch(AssemblyDefinition assembly)
         {
-            TypeDefinition veinType = assembly.GetTypeByName("EVeinType");
-            if (veinType == null) throw new InvalidOperationException("Type not found: EVeinType");
-
-            FieldDefinition max = veinType.Fields.FirstOrDefault(i => i.Name == "Max" && object.Equals(i.Constant, (byte)15));
-
-            if (max != null) veinType.Fields.Remove(max);
-
-            veinType.AddEnumField("Aluminum", 15);
-            veinType.AddEnumField("Radioactive", 16);
-            veinType.AddEnumField("Niobium", 17);
-            veinType.AddEnumField("Sulfur", 18);
-            veinType.AddEnumField("Salt", 19);
-            veinType.AddEnumField("Tholin", 20);
-
             assembly.AddTypeField("GameDesc", "isSandboxMode", "isFastStartMode");
 
             assembly.AddTypeField("RecipeProto", "TimeSpend", "PowerFactor", true);
