@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using DSPCore;
@@ -47,15 +45,14 @@ namespace ProjectGenesis
             if (!BepinExVersionMatch) logger.LogError("BepinEx Version is not 5.4.17!");
             logger.LogInfo("GenesisBook Awake");
 
-            var executingAssembly = Assembly.GetExecutingAssembly();
-            ModPath = Path.GetDirectoryName(executingAssembly.Location);
-            ModContext mod = DspCore.Mod(MODGUID, ModPath, executingAssembly, Config);
+            ModContext mod = DspCore.Bind(this);
+            ModPath = mod.RootPath;
             mod.ClaimExclusiveDomain(ExclusiveDomains.VanillaOverhaul,
                 "GenesisBook total overhaul of vanilla items, recipes, veins, planets, and tech tree");
             RegisterStrings(mod);
             RegisterOptions(mod);
 
-            mod.MountResourceAssembly(executingAssembly, "ProjectGenesis.assets.sprite.", "Assets/texpack/");
+            mod.MountResourceAssembly(mod.Assembly, "ProjectGenesis.assets.sprite.", "Assets/texpack/");
             mod.MountAssetBundle("genesis-models", "Assets/genesis-models/", "Assets/genesis-models");
             mod.MountAssetBundle("genesis-models-lab", "Assets/genesis-models-lab/", "Assets/genesis-models");
             SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vein Stone",
@@ -65,23 +62,25 @@ namespace ProjectGenesis
             SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vertex Toggle Lab",
                 Resources.Load<Shader>("Assets/genesis-models-lab/shaders/PBR Standard Vertex Toggle Lab REPLACE"));
 
-            Saves.Register(MODGUID, this, CoreLoadOrder.Preload, new DspModSaveImport(Import) { MaxBlockBytes = 64L * 1024 * 1024 });
-            Multiplayer.RegisterModSync(MODGUID, VERSION, Export, Import);
-            MultiplayerPackets.Register();
-            MegaAssemblerPatches.RegisterBlueprints();
+            mod.Save(this, CoreLoadOrder.Preload, new DspModSaveImport(Import) { MaxBlockBytes = 64L * 1024 * 1024 });
+            // SkillSystem.SetForNewGame 会重置高级激光池，入房数据要在初始化后导入。
+            mod.RegisterModSyncWhenWorldReady(VERSION, Export, Import);
+            MultiplayerPackets.Register(mod);
+            MegaAssemblerPatches.RegisterBlueprints(mod);
 
-            var harmony = new Harmony(MODGUID);
-            foreach (Type type in executingAssembly.GetTypes())
+            var harmony = new Harmony(mod.Guid);
+            foreach (Type type in mod.Assembly.GetTypes())
                 if (type.Namespace?.StartsWith("ProjectGenesis.Patches", StringComparison.Ordinal) == true)
                     harmony.PatchAll(type);
 
-            harmony.PatchAll(typeof(ProjectGenesis));
-            Icons.FromResources(MODGUID + ".chemical", MODGUID, "Assets/texpack/T基础化工");
-            Icons.FromResources(MODGUID + ".defense", MODGUID, "Assets/texpack/O防御");
+            const string chemical = MODGUID + ".chemical";
+            const string defense = MODGUID + ".defense";
+            Icons.FromResources(chemical, mod.Guid, "Assets/texpack/T基础化工");
+            Icons.FromResources(defense, mod.Guid, "Assets/texpack/O防御");
             TableID = new[]
             {
-                mod.AddTab(MODGUID + ".chemical", ModTextKey("化工页面"), MODGUID + ".chemical").Value,
-                mod.AddTab(MODGUID + ".defense", ModTextKey("防御页面"), MODGUID + ".defense").Value,
+                mod.AddTab(chemical, ModTextKey("化工页面"), chemical).Value,
+                mod.AddTab(defense, ModTextKey("防御页面"), defense).Value,
             };
 
             mod.Data(data =>
@@ -100,7 +99,9 @@ namespace ProjectGenesis
             });
             GigaStationsUpdated.Register(mod);
             MoreMegaStructure.Register(mod);
-            mod.DataFinalFixes(data => FinalizeProtos(), after: new[] { GigaStationsUpdated.GUID, MoreMegaStructure.GUID });
+            var after = new[] { GigaStationsUpdated.GUID, MoreMegaStructure.GUID };
+            mod.DataFinalFixes(FinalizeProtos, after: after);
+            mod.DataPostLoad(_ => RefreshGenesisCaches(), after: after);
             LoadCompleted = true;
         }
 
@@ -149,7 +150,7 @@ namespace ProjectGenesis
             PlanetAtmospherePatches.IntoOtherSave();
         }
 
-        private static void FinalizeProtos()
+        private static void FinalizeProtos(ProtoPhaseContext data)
         {
             MegaAssemblerPatches.RegisterRecipeTypes();
             VegeProto capsule = LDB.veges.Select(9999);
@@ -186,14 +187,11 @@ namespace ProjectGenesis
                 if (tech.UnlockRecipes != null) tech.UnlockRecipes = tech.UnlockRecipes.Distinct().ToArray();
             }
 
-            RefreshVanillaProtos();
+            data.RefreshVanillaProtos();
             UIBuildMenu.staticLoaded = false;
             UIBuildMenu.StaticLoad();
         }
 
-        // DSPCore 在最终数据回调后才装载资源包模型并重建物品缓存。
-        [HarmonyPatch(typeof(VFPreload), nameof(VFPreload.InvokeOnLoadWorkEnded))]
-        [HarmonyPostfix, HarmonyAfter(DSPCorePlugin.PluginGuid)]
         private static void RefreshGenesisCaches()
         {
             ModelPostFix();
@@ -221,35 +219,6 @@ namespace ProjectGenesis
             material.itemId = ProtoID.I铌块;
             material.density = 8.57f;
             material.durability = 4.35f;
-        }
-
-        // DSPCore 会预加载已注册的原型。原地修改的原版数据须在它重建图标和配方缓存前刷新。
-        private static void RefreshVanillaProtos()
-        {
-            var registered = new HashSet<object>(Protos.GetAll().Select(entry => entry.Proto));
-            foreach (MilestoneProto milestone in LDB.milestones.dataArray) milestone.Preload();
-            foreach (JournalPatternProto journalPattern in LDB.journalPatterns.dataArray) journalPattern.Preload();
-            foreach (VeinProto proto in LDB.veins.dataArray) proto.Preload();
-            foreach (TechProto tech in LDB.techs.dataArray)
-                if (!registered.Contains(tech)) tech.Preload();
-
-            foreach (ItemProto item in LDB.items.dataArray)
-            {
-                item.recipes = null;
-                item.rawMats = null;
-            }
-            for (int i = 0; i < LDB.items.dataArray.Length; i++)
-            {
-                ItemProto item = LDB.items.dataArray[i];
-                if (!registered.Contains(item)) item.Preload(i);
-            }
-            for (int i = 0; i < LDB.recipes.dataArray.Length; i++)
-            {
-                RecipeProto recipe = LDB.recipes.dataArray[i];
-                if (!registered.Contains(recipe)) recipe.Preload(i);
-            }
-            foreach (TechProto tech in LDB.techs.dataArray)
-                if (!registered.Contains(tech)) tech.Preload2();
         }
 
         internal static void LogInfo(object data) => logger.LogInfo(data);

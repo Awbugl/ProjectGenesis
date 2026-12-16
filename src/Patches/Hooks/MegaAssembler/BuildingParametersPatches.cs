@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Reflection.Emit;
-using DSPCore;
+﻿using DSPCore;
 using HarmonyLib;
 using ProjectGenesis.Utils;
 
@@ -14,7 +12,7 @@ namespace ProjectGenesis.Patches
         private const int SlotOffset = 192;
         private const int SlotStride = 4;
 
-        internal static void RegisterBlueprints() => Blueprints.Register(ProjectGenesis.MODGUID + ".slots", ProjectGenesis.MODGUID,
+        internal static void RegisterBlueprints(ModContext mod) => mod.Blueprint(mod.Guid + ".slots",
             CopySlots, ApplySlots, applyPrebuild: ApplySlots);
 
         private static bool IsMegaAssembler(PlanetFactory factory, int entityId)
@@ -79,37 +77,5 @@ namespace ProjectGenesis.Patches
         [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.ApplyPrebuildParametersToEntity))]
         [HarmonyPostfix, HarmonyBefore(DSPCorePlugin.PluginGuid)]
         private static void ApplyLegacySlots(int entityId, int[] parameters, PlanetFactory factory) => ApplySlots(factory, entityId, parameters);
-
-        // 原版蓝图仍会直接比较枚举。实体和预建体分支加载这两个操作数的顺序相反。
-        [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.CopyFromFactoryObject))]
-        [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.CopyFromBuildPreview))]
-        [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.PasteToFactoryObject))]
-        [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.CanPasteToFactoryObject))]
-        [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.ApplyPrebuildParametersToEntity))]
-        [HarmonyTranspiler]
-        private static IEnumerable<CodeInstruction> MatchAssemblerRecipes(IEnumerable<CodeInstruction> instructions)
-        {
-            var machineType = AccessTools.Field(typeof(PrefabDesc), nameof(PrefabDesc.assemblerRecipeType));
-            var recipeType = AccessTools.Field(typeof(BuildingParameters), nameof(BuildingParameters.recipeType));
-            var machineFirst = AccessTools.Method(typeof(GameEnums), nameof(GameEnums.CanMachineTypeUseRecipeType));
-            var recipeFirst = AccessTools.Method(typeof(MegaAssemblerPatches), nameof(CanUseRecipe));
-            var code = new List<CodeInstruction>(instructions);
-            for (int i = 0; i < code.Count - 1; i++)
-            {
-                if (!code[i].LoadsField(machineType)) continue;
-                bool reversed = i + 3 < code.Count && code[i + 2].LoadsField(recipeType);
-                int branchIndex = i + (reversed ? 3 : 1);
-                CodeInstruction branch = code[branchIndex];
-                bool equal = branch.opcode == OpCodes.Beq || branch.opcode == OpCodes.Beq_S;
-                if (!equal && branch.opcode != OpCodes.Bne_Un && branch.opcode != OpCodes.Bne_Un_S) continue;
-                branch.opcode = equal ? OpCodes.Brtrue : OpCodes.Brfalse;
-                code.Insert(branchIndex, new CodeInstruction(OpCodes.Call, reversed ? machineFirst : recipeFirst));
-                i = branchIndex;
-            }
-            return code;
-        }
-
-        private static bool CanUseRecipe(ERecipeType recipe, ERecipeType machine) =>
-            GameEnums.CanMachineTypeUseRecipeType(machine, recipe);
     }
 }

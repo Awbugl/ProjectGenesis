@@ -5,6 +5,7 @@
   + 化工调整：移除氯碱 / 盐酸 / 食盐 / 烧碱与四氢 / JP-10 链；新增萤石 / 氢氟酸链。
   + 配方、物品位置与命名体系对齐。
   + 修复：3.3 引导崩溃、熔盐堆建造与产物、发电钩子、切档泄漏。
+  + 适配 DSPCore 的蓝图配方匹配和星球倾向筛选。联机入房时，客户端在星系初始化后导入主机数据，避免高级激光状态被重置。
   + 许可：代码 GPL-3.0（含 §7 附加条款）；美术资产保留权利。
 
   + Planetary themes: 20 themes with six multipliers (water pumping / atmospheric collection / thermal power / wind power / organic chemistry / proliferator efficiency); Lava and Ice planets apply ±25% temperature modifiers to smelting/chemistry; 6 themes grant atmospheric byproducts.
@@ -13,6 +14,7 @@
   + Chemistry changes: removed the chlor-alkali / hydrochloric acid / salt / caustic soda and JP-10 chains; added fluorite / hydrofluoric acid.
   + Recipe, item position and naming alignment.
   + Fixes: 3.3 startup crash, Molten Salt Reactor construction/output, power hooks, save-switch leaks.
+  + GenesisBook now uses DSPCore for blueprint recipe matching and planet focus filtering. Joining clients import host data after galaxy initialization to preserve advanced laser state.
   + License: code under GPL-3.0 (with §7 additional terms); art assets all rights reserved.
 
 - v3.2.3

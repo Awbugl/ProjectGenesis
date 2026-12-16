@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using DSPCore;
 using ProjectGenesis.Patches;
@@ -18,9 +17,9 @@ namespace ProjectGenesis.Utils
         private const string RemovePower = MODGUID + "/power/remove";
         private const int SlotCount = 12;
 
-        internal static void Register()
+        internal static void Register(ModContext mod)
         {
-            RegisterPacket(Slots, r =>
+            mod.RegisterStateChange(Slots, r =>
             {
                 int planet = r.ReadInt32();
                 int entity = r.ReadInt32();
@@ -28,7 +27,7 @@ namespace ProjectGenesis.Utils
                 for (int i = 0; i < slots.Length; i++) slots[i] = ReadSlot(r);
                 MegaAssemblerPatches.SyncSlots((planet, entity), slots);
             });
-            RegisterPacket(Slot, r =>
+            mod.RegisterStateChange(Slot, r =>
             {
                 int planet = r.ReadInt32();
                 int entity = r.ReadInt32();
@@ -36,7 +35,7 @@ namespace ProjectGenesis.Utils
                 if ((uint)index >= SlotCount) throw new InvalidDataException("Invalid assembler slot.");
                 MegaAssemblerPatches.SyncSlot((planet, entity), index, ReadSlot(r));
             });
-            RegisterPacket(Focus, r =>
+            mod.RegisterStateChange(Focus, r =>
             {
                 int planet = r.ReadInt32();
                 int index = r.ReadInt32();
@@ -45,29 +44,12 @@ namespace ProjectGenesis.Utils
                     throw new InvalidDataException("Invalid planet focus.");
                 PlanetFocusPatches.SyncPlanetFocus(planet, index, focus);
             });
-            RegisterPacket(NewStorage, r => QuantumStoragePatches.SyncNewQuantumStorage(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
-            RegisterPacket(RemoveStorage, r => QuantumStoragePatches.SyncRemoveQuantumStorage(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
-            RegisterPacket(StorageOrbit, r => QuantumStoragePatches.SyncQuantumStorageOrbitChange(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
-            RegisterPacket(PowerNode, r => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyNodeId(r.ReadInt32(), r.ReadInt32()));
-            RegisterPacket(RemovePower, r => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyRemoved(r.ReadInt32()));
-            Multiplayer.RegisterPlanetData(MODGUID + "/planet", MODGUID, ExportPlanetData, ImportPlanetData, autoSyncOnPlanetLoad: true);
-        }
-
-        private static void RegisterPacket(string id, Action<BinaryReader> read)
-        {
-            Multiplayer.RegisterPacket(id, MODGUID, (payload, context) =>
-            {
-                Multiplayer.Read(payload, read);
-                // 客户端已经应用本地操作，主机只转发给其他玩家。
-                if (Multiplayer.IsHost && !context.IsLocalEcho && !context.SenderIsHost && context.SenderPlayerId != 0)
-                    Multiplayer.SendPacketToOthers(context.SenderPlayerId, id, payload);
-            });
-        }
-
-        private static void Send(string id, Action<BinaryWriter> write)
-        {
-            if (Multiplayer.IsMultiplayerActive && !Multiplayer.IsHandlingRemoteRequest)
-                Multiplayer.SendPacket(id, Multiplayer.Write(write));
+            mod.RegisterStateChange(NewStorage, r => QuantumStoragePatches.SyncNewQuantumStorage(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(RemoveStorage, r => QuantumStoragePatches.SyncRemoveQuantumStorage(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(StorageOrbit, r => QuantumStoragePatches.SyncQuantumStorageOrbitChange(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(PowerNode, r => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyNodeId(r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(RemovePower, r => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyRemoved(r.ReadInt32()));
+            mod.RegisterPlanetData(mod.Guid + "/planet", ExportPlanetData, ImportPlanetData, autoSyncOnPlanetLoad: true);
         }
 
         private static SlotData ReadSlot(BinaryReader r) => new SlotData
@@ -86,14 +68,14 @@ namespace ProjectGenesis.Utils
             w.Write(slot.counter);
         }
 
-        internal static void SyncSlotsData(int planet, int entity, SlotData[] slots) => Send(Slots, w =>
+        internal static void SyncSlotsData(int planet, int entity, SlotData[] slots) => Multiplayer.SendStateChange(Slots, w =>
         {
             w.Write(planet);
             w.Write(entity);
             foreach (SlotData slot in slots) WriteSlot(w, slot);
         });
 
-        internal static void SyncSlotData(int planet, int index, int entity, SlotData slot) => Send(Slot, w =>
+        internal static void SyncSlotData(int planet, int index, int entity, SlotData slot) => Multiplayer.SendStateChange(Slot, w =>
         {
             w.Write(planet);
             w.Write(entity);
@@ -101,7 +83,7 @@ namespace ProjectGenesis.Utils
             WriteSlot(w, slot);
         });
 
-        internal static void SyncPlanetFocusData(int planet, int index, int focus) => Send(Focus, w =>
+        internal static void SyncPlanetFocusData(int planet, int index, int focus) => Multiplayer.SendStateChange(Focus, w =>
         {
             w.Write(planet);
             w.Write(index);
@@ -112,20 +94,20 @@ namespace ProjectGenesis.Utils
         internal static void SyncRemoveQuantumStorageData(int planet, int storage, int orbit) => SendStorage(RemoveStorage, planet, storage, orbit);
         internal static void SyncQuantumStorageOrbitChangeData(int planet, int storage, int orbit) => SendStorage(StorageOrbit, planet, storage, orbit);
 
-        private static void SendStorage(string id, int planet, int storage, int orbit) => Send(id, w =>
+        private static void SendStorage(string id, int planet, int storage, int orbit) => Multiplayer.SendStateChange(id, w =>
         {
             w.Write(planet);
             w.Write(storage);
             w.Write(orbit);
         });
 
-        internal static void SyncGlobalPowerSupplyNodeIdData(int planet, int node) => Send(PowerNode, w =>
+        internal static void SyncGlobalPowerSupplyNodeIdData(int planet, int node) => Multiplayer.SendStateChange(PowerNode, w =>
         {
             w.Write(planet);
             w.Write(node);
         });
 
-        internal static void SyncGlobalPowerSupplyRemoveData(int planet) => Send(RemovePower, w => w.Write(planet));
+        internal static void SyncGlobalPowerSupplyRemoveData(int planet) => Multiplayer.SendStateChange(RemovePower, w => w.Write(planet));
 
         private static byte[] ExportPlanetData(int planet) => Multiplayer.Write(w =>
         {
