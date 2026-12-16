@@ -181,7 +181,7 @@ namespace ProjectGenesis.Compatibility
                 __result.Add(new GSVeinDescriptor
                 {
                     count = 6,
-                    position = gsPlanet.planetData.birthResourcePoint2,
+                    position = gsPlanet.planetData.GetBirthResourcePoint(2),
                     rare = false,
                     type = (EVeinType)15,
                     richness = 0.1f,
@@ -254,7 +254,7 @@ namespace ProjectGenesis.Compatibility
                     Vector3 normalized5 = vector3_2.normalized;
                     planetData.birthResourcePoint0 = normalized3.normalized;
                     planetData.birthResourcePoint1 = normalized4.normalized;
-                    planetData.birthResourcePoint2 = normalized5.normalized;
+                    planetData.SetBirthResourcePoint(2, normalized5.normalized);
                     float num11 = planetData.realRadius;
 
                     if (planetData.data.QueryHeight(vector3_3) > (double)num11 && planetData.data.QueryHeight(normalized3) > (double)num11
@@ -300,7 +300,7 @@ namespace ProjectGenesis.Compatibility
         {
             PlanetData planetData = gsPlanet.planetData;
             gsPlanet.veinData.types[2] = (EVeinType)15;
-            gsPlanet.veinData.vectors[2] = planetData.birthResourcePoint2;
+            gsPlanet.veinData.vectors[2] = planetData.GetBirthResourcePoint(2);
             gsPlanet.veinData.count = 3;
         }
 
@@ -335,12 +335,12 @@ namespace ProjectGenesis.Compatibility
 
             matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15));
 
-            matcher.SetAndAdvance(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount)));
+            matcher.SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(Veins), nameof(Veins.GetActiveVeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }
 
-        private static int GetVeinArrayLength() => AddVeinPatches.VeinTypeCount + 1;
+        private static int GetVeinArrayLength() => Veins.GetActiveVeinTypeCount() + 1;
 
         public static IEnumerable<CodeInstruction> DisableVeins_Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -397,7 +397,7 @@ namespace ProjectGenesis.Compatibility
             object addLabel = matcher.Clone().MatchBack(false, new CodeMatch(OpCodes.Brfalse)).Operand;
 
             matcher.Advance(2).InsertAndAdvance(new CodeInstruction(OpCodes.Beq, addLabel), new CodeInstruction(OpCodes.Ldloc_S, index),
-                new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount))));
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Veins), nameof(Veins.GetActiveVeinTypeCount))));
 
             return matcher.InstructionEnumeration();
         }
@@ -428,7 +428,7 @@ namespace ProjectGenesis.Compatibility
                     AccessTools.Method(typeof(AddVeinPatches), nameof(AddVeinPatches.OnStarDataSet_ChangeVeinData_IndexPatches))),
                 new CodeInstruction(OpCodes.Stloc_S, index));
 
-            matcher.Advance(1).SetAndAdvance(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount)));
+            matcher.Advance(1).SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(Veins), nameof(Veins.GetActiveVeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }

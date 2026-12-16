@@ -5,7 +5,7 @@ using System.Reflection.Emit;
 using BepInEx;
 using BepInEx.Bootstrap;
 using HarmonyLib;
-using ProjectGenesis.Patches;
+using DSPCore;
 
 // ReSharper disable InconsistentNaming
 
@@ -39,7 +39,7 @@ namespace ProjectGenesis.Compatibility
             ref Array local1 = ref AccessTools.StaticFieldRefAccess<Array>(type, "planetVeinCount");
             ref Array local2 = ref AccessTools.StaticFieldRefAccess<Array>(type, "starVeinCount");
 
-            int veinTypeCount = AddVeinPatches.VeinTypeCount;
+            int veinTypeCount = Veins.GetActiveVeinTypeCount();
 
             local1 = Array.CreateInstance(veinTypeInfoType, veinTypeCount);
 
@@ -56,7 +56,7 @@ namespace ProjectGenesis.Compatibility
 
             matcher.MatchForward(true, new CodeMatch(OpCodes.Ldloc_S), new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15));
 
-            matcher.SetAndAdvance(OpCodes.Call, AccessTools.PropertyGetter(typeof(AddVeinPatches), nameof(AddVeinPatches.VeinTypeCount)));
+            matcher.SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(Veins), nameof(Veins.GetActiveVeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }
