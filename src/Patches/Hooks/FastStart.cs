@@ -1,78 +1,28 @@
-﻿using HarmonyLib;
+﻿using DSPCore;
 using ProjectGenesis.Utils;
-using UnityEngine;
-using UnityEngine.UI;
-
-// ReSharper disable InconsistentNaming
-// ReSharper disable LoopCanBePartlyConvertedToQuery
 
 namespace ProjectGenesis.Patches
 {
-    public static class FastStartOptionPatches
+    internal static class FastStart
     {
-        private static UIToggle _fastStartToggle;
-
-        private static void Init()
+        internal static void Register(ModContext mod)
         {
-            var gameObject = GameObject.Find("UI Root/Overlay Canvas/Galaxy Select/setting-group/stretch-transform/");
-            GameObject fastStartObj =
-                Object.Instantiate(GameObject.Find("UI Root/Overlay Canvas/Galaxy Select/setting-group/stretch-transform/sandbox-mode/"),
-                    gameObject.transform, false);
-
-            for (var i = 5; i < gameObject.transform.childCount; i++)
+            mod.NewGameOptions.Toggle("fastStart", TranslateUtils.ModTextKey("快速开局"), TranslateUtils.ModTextKey("快速开局描述"));
+            mod.OnNewGame(game =>
             {
-                Transform transform = gameObject.transform.GetChild(i);
-                Transform transform1 = transform.transform;
-                Vector3 localPosition = transform1.localPosition;
-
-                localPosition = new Vector3(localPosition.x, localPosition.y - 36, localPosition.z);
-                transform1.localPosition = localPosition;
-            }
-
-            fastStartObj.name = "fast-start-mode";
-            fastStartObj.transform.localPosition = new Vector3(0, -180, 0);
-            Object.DestroyImmediate(fastStartObj.GetComponent<Localizer>());
-            UIButton button = fastStartObj.GetComponentInChildren<UIButton>();
-            button.tips.tipTitle = "快速开局".TranslateFromJson();
-            button.tips.tipText = "快速开局描述".TranslateFromJson();
-            fastStartObj.GetComponent<Text>().text = "快速开局".TranslateFromJson();
-            _fastStartToggle = fastStartObj.GetComponentInChildren<UIToggle>();
-            _fastStartToggle.isOn = false;
-            _fastStartToggle.toggle.onValueChanged.RemoveAllListeners();
-            _fastStartToggle.toggle.onValueChanged.AddListener(OnToggleValueChanged);
+                if (mod.NewGameOptions.IsEnabled("fastStart")) Apply(game);
+            });
         }
 
-        private static void OnToggleValueChanged(bool value) => UIRoot._instance.galaxySelect.gameDesc.isFastStartMode = value;
-
-        [HarmonyPatch(typeof(UIGalaxySelect), nameof(UIGalaxySelect.UpdateUIDisplay))]
-        [HarmonyPostfix]
-        public static void UIGalaxySelect_UpdateUIDisplay_Postfix(UIGalaxySelect __instance)
+        private static void Apply(GameData game)
         {
-            if (_fastStartToggle) _fastStartToggle.isOn = __instance.gameDesc.isFastStartMode;
-        }
-
-        [HarmonyPostfix]
-        [HarmonyPatch(typeof(UIGalaxySelect), nameof(UIGalaxySelect._OnOpen))]
-        public static void UIGalaxySelect_OnOpen()
-        {
-            if (!_fastStartToggle) Init();
-
-            _fastStartToggle.isOn = false;
-        }
-
-        [HarmonyPatch(typeof(GameData), nameof(GameData.SetForNewGame))]
-        [HarmonyPostfix]
-        public static void SetForNewGame(GameData __instance)
-        {
-            if (DSPGame.LoadDemoIndex > 0 || DSPGame.IsMenuDemo || !__instance.gameDesc.isFastStartMode) return;
-
             foreach (TechProto proto in LDB.techs.dataArray)
             {
-                if (!GameMain.data.history.TechUnlocked(proto.ID) && NeedFastUnlock(proto.Items))
-                    GameMain.data.history.UnlockTechUnlimited(proto.ID, true);
+                if (!game.history.TechUnlocked(proto.ID) && NeedFastUnlock(proto.Items))
+                    game.history.UnlockTechUnlimited(proto.ID, true);
             }
 
-            Player player = GameMain.data.mainPlayer;
+            Player player = game.mainPlayer;
 
             TakeItemFromPlayer(1601, 10);
             TakeItemFromPlayer(1401, 10);

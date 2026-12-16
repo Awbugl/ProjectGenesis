@@ -63,6 +63,8 @@ namespace ProjectGenesis
                 return;
             }
             RegisterOptions(mod);
+            FastStart.Register(mod);
+            ResearchLabPatches.Register(mod);
             mod.BlockCompetitiveUpload();
             RegisterVeins(mod);
             RegisterPlanetThemes(mod);
@@ -174,20 +176,6 @@ namespace ProjectGenesis
             capsule.MiningChance = new[] { 1f, 1f, 1f };
             capsule.Preload();
 
-            LabComponent.matrixPoints = new int[9];
-            LabComponent.matrixIds = new[]
-            {
-                ProtoID.I电磁矩阵, ProtoID.I能量矩阵, ProtoID.I结构矩阵, ProtoID.I信息矩阵,
-                ProtoID.I引力矩阵, ProtoID.I宇宙矩阵, ProtoID.I玻色矩阵, ProtoID.I耗散矩阵,
-                ProtoID.I奇点矩阵,
-            };
-            LabComponent.matrixShaderStates = new[]
-            {
-                0.0f, 11111.2f, 22222.2f, 33333.2f,
-                44444.2f, 55555.2f, 66666.2f, 77777.2f,
-                88888.2f, 99999.2f,
-            };
-
             ApplyGoalsChild();
             ModifyEnemyHpUpgrade();
             SetChemicalRecipeFcol();
@@ -209,6 +197,7 @@ namespace ProjectGenesis
 
         private static void RefreshGenesisCaches()
         {
+            ResearchLabPatches.ConfigureLabShader();
             ModelPostFix();
             GigaStationsUpdated.ApplyCollectorPower();
             if (GameMain.instance != null)

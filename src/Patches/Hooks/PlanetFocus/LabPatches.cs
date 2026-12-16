@@ -42,20 +42,18 @@ namespace ProjectGenesis.Patches
                 new CodeMatch(OpCodes.Conv_R4));
 
             matcher.Advance(1).InsertAndAdvance(new CodeInstruction(OpCodes.Ldarg_0),
-                new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(typeof(UILabWindow), nameof(UILabWindow.factory))));
-
-            matcher.InsertAndAdvance(
                 new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(PlanetFocusPatches), nameof(LabTechSpeed))));
 
 
             return matcher.InstructionEnumeration();
         }
 
-        public static double LabTechSpeed(double techSpeed, PlanetFactory factory)
+        private static float LabTechSpeed(float techSpeed, UILabWindow window)
         {
-            bool exist = ContainsFocus(factory.planetId, 6523);
-
-            return exist ? techSpeed * 1.1 : techSpeed;
+            var system = window.factorySystem;
+            int entityId = system.labPool[window.labId].entityId;
+            int model = system.factory.entityPool[entityId].modelIndex;
+            return LabResearchMode(techSpeed, system) * PlanetFactory.PrefabDescByModelIndex[model].labResearchSpeed;
         }
     }
 }
