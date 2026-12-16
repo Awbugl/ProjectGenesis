@@ -18,8 +18,6 @@ namespace ProjectGenesis.Patches
         {
             if (_planetFocusBtn) return;
 
-            ProjectGenesis.PlanetFocusWindow = UIPlanetFocusWindow.CreateWindow();
-
             UIButton button = __instance.planetDetail.planetDescBtn;
 
             _planetFocusBtn = Object.Instantiate(button, button.transform.parent);
@@ -37,7 +35,7 @@ namespace ProjectGenesis.Patches
             Object.Destroy(transform.GetComponent<Localizer>());
         }
 
-        private static void PlanetFocusBtnOnClick() => ProjectGenesis.PlanetFocusWindow.OpenWindow();
+        private static void PlanetFocusBtnOnClick() => ProjectGenesis.PlanetFocusWindow.Open();
 
         [HarmonyPatch(typeof(UIPlanetDetail), nameof(UIPlanetDetail.OnPlanetDataSet))]
         [HarmonyPostfix]
@@ -45,7 +43,7 @@ namespace ProjectGenesis.Patches
         {
             if (__instance.planet == null)
             {
-                ProjectGenesis.PlanetFocusWindow._Close();
+                if (ProjectGenesis.PlanetFocusWindow) ProjectGenesis.PlanetFocusWindow.Close();
 
                 return;
             }
@@ -56,6 +54,7 @@ namespace ProjectGenesis.Patches
 
             if (notgas)
             {
+                if (!ProjectGenesis.PlanetFocusWindow) ProjectGenesis.PlanetFocusWindow = UIPlanetFocusWindow.CreateWindow();
                 ProjectGenesis.PlanetFocusWindow.nameText.text = __instance.planet.displayName + " - " + "星球倾向".TranslateFromJson();
 
                 if (UIPlanetFocusWindow.CurPlanetId != __instance.planet.id)
