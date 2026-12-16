@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using DSPCore;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -186,8 +187,8 @@ namespace ProjectGenesis.Utils
             public int Type { get; set; }
             public int GridIndex { get; set; }
             public int Time { get; set; }
-            public EOverflowFlag Overflow { get; set; }
-            public int PowerFactor { get; set; }
+            public int Overflow { get; set; }
+            public int PowerFactor { get; set; } = 1;
             public int[] Input { get; set; }
             public int[] InCounts { get; set; }
             public int[] Output { get; set; }
@@ -205,8 +206,8 @@ namespace ProjectGenesis.Utils
                     Handcraft = i.Handcraft,
                     Type = (int)i.Type,
                     Time = i.TimeSpend,
-                    Overflow = (EOverflowFlag)i.Overflow,
-                    PowerFactor = i.PowerFactor,
+                    Overflow = i.GetOverflowMask(),
+                    PowerFactor = i.GetPowerFactor(),
                     Input = i.Items ?? Array.Empty<int>(),
                     InCounts = i.ItemCounts ?? Array.Empty<int>(),
                     Output = i.Results ?? Array.Empty<int>(),
@@ -228,8 +229,7 @@ namespace ProjectGenesis.Utils
                 proto.Handcraft = Handcraft;
                 proto.Type = (global::ERecipeType)Type;
                 proto.TimeSpend = Time;
-                proto.Overflow = (int)Overflow;
-                proto.PowerFactor = PowerFactor;
+                proto.SetPowerFactor(PowerFactor).SetOverflowMask(Overflow);
                 proto.Items = Input;
                 proto.ItemCounts = InCounts;
                 proto.Results = Output ?? Array.Empty<int>();

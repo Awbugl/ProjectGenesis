@@ -47,8 +47,7 @@ or open an issue via [GitHub](https://github.com/Awbugl/ProjectGenesis).
 
 载入旧版创世存档时，请保留同名的 `.moddsv` 文件。DSPCore 会在缺少创世存档数据时从中读取。
 
-将 `patchers` 文件夹中的所有文件移动到 `Dyson Sphere Program/BepInEx/patchers/GenesisBook/` (
-可能需要手动创建`GenesisBook`文件夹)<br/>
+请保留 DSPCore 自带的预加载器。手动升级时，移除旧版创世之书的 `BepInEx/patchers/GenesisBook/ProjectGenesis.Preloader.dll`。
 将 `plugins` 文件夹中的所有文件移动到 `Dyson Sphere Program/BepInEx/plugins/GenesisBook/` (可能需要手动创建`GenesisBook`
 文件夹)<br/>
 
@@ -107,8 +106,7 @@ Install [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) and `DS
 
 Keep the matching `.moddsv` file when loading an older GenesisBook save. DSPCore reads it if the save has no GenesisBook data block.
 
-Unzip folder `patchers` into `Dyson Sphere Program/BepInEx/patchers/GenesisBook/` (Create folder
-named `GenesisBook`)<br/>
+Keep the preloader included with DSPCore. When upgrading manually, remove the old `BepInEx/patchers/GenesisBook/ProjectGenesis.Preloader.dll`.
 Unzip folder `plugins` into `Dyson Sphere Program/BepInEx/plugins/GenesisBook/`. (Create folder
 named `GenesisBook`)<br/>
 

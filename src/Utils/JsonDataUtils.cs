@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using DSPCore;
+using HarmonyLib;
 using UnityEngine;
 using static ProjectGenesis.Utils.JsonHelper;
 
@@ -6,6 +8,20 @@ namespace ProjectGenesis.Utils
 {
     internal static class JsonDataUtils
     {
+        private static readonly Dictionary<RecipeProto, int> OverflowMasks = new Dictionary<RecipeProto, int>();
+
+        internal static void UpdateOverflowMasks(int mode)
+        {
+            if (OverflowMasks.Count == 0) return;
+            // 旧版“全开”仍按配方逐项判断可丢弃的产物，不能把主产物也设为可丢弃。
+            foreach (var pair in OverflowMasks)
+                pair.Key.SetOverflowMask(mode == 2 ? RecipeOverflowMasks.None : pair.Value);
+
+            // DSPCore 的公开 setter 仅修改声明，设置页应用时还需刷新按 ID 查询的运行时表。
+            var runtime = typeof(RecipeProjectionExtensions).Assembly.GetType("DSPCore.RecipeProjectionRuntime", true);
+            AccessTools.Method(runtime, "Rebuild").Invoke(null, null);
+        }
+
         internal static void ImportJson(ProtoPhaseContext data, int[] tableID)
         {
             foreach (TechProtoJson json in GetJsonContent<TechProtoJson>("techs"))
@@ -29,12 +45,15 @@ namespace ProjectGenesis.Utils
                 json.ToProto(item);
             }
 
+            OverflowMasks.Clear();
             foreach (RecipeProtoJson json in GetJsonContent<RecipeProtoJson>("recipes"))
             {
                 json.GridIndex = GetTableID(json.GridIndex);
                 RecipeProto existing = data.FindRecipe(json.ID);
-                if (existing != null) json.ToProto(existing);
-                else data.RegisterRecipe(json.ToProto());
+                RecipeProto recipe = existing != null ? json.ToProto(existing) : data.RegisterRecipe(json.ToProto());
+                if (json.Overflow == RecipeOverflowMasks.None) continue;
+                OverflowMasks.Add(recipe, json.Overflow);
+                if (ProjectGenesis.ProductOverflowEntry.Value == 2) recipe.SetOverflowMask(RecipeOverflowMasks.None);
             }
 
             foreach (TutorialProtoJson json in GetJsonContent<TutorialProtoJson>("tutorials"))

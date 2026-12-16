@@ -41,9 +41,8 @@ or open an issue via [GitHub](https://github.com/Awbugl/ProjectGenesis).
 
 2. Copy `DefaultPath.props.example` to `DefaultPath.props`. Set `DSPAssemblyPath` and `BepinExPath` with trailing backslashes.
 3. Use `lib\BepInEx.AssemblyPublicizer.Cli.exe` to publicize the GalacticScale DLL as `lib\GalacticScale-publicized.dll`. The compatibility code needs it at compile time. GalacticScale is optional in the game.
-4. Run these commands in a Visual Studio Developer Command Prompt. Set `DSPCoreDir` to the directory containing `DSPCore.dll`. The main project generates its reference from the vanilla `Assembly-CSharp.dll` and the GenesisBook preloader. Local builds leave the game profile untouched by default.
+4. Run these commands in a Visual Studio Developer Command Prompt. Set `DSPCoreDir` to the directory containing `DSPCore.dll`. The main project publicizes the vanilla `Assembly-CSharp.dll` in its intermediate output directory. DSPCore provides the extra birth resource slots at runtime. Local builds leave the game profile untouched by default.
 
 ```bat
 msbuild ProjectGenesis.csproj -restore -p:Configuration=Debug -p:DeployOnBuild=false -p:DSPCoreDir="path\to\DSPCore"
-msbuild preloader\ProjectGenesis.Preloader.csproj -restore -p:Configuration=Debug -p:DeployOnBuild=false
 ```

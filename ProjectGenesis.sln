@@ -5,8 +5,6 @@ VisualStudioVersion = 16.0.31025.194
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectGenesis", "ProjectGenesis.csproj", "{EFF66744-FAF7-461E-B86E-7130E64E16DF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectGenesis.Preloader", "preloader/ProjectGenesis.Preloader.csproj", "{E07968B0-4405-43ED-9F89-BCAE7390EEAF}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectGenesis.Packer", "packer/ProjectGenesis.Packer.csproj", "{F7D5FFDE-43BB-4EFB-B3FE-B0219922B0F2}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProjectGenesis.DevTools", "devtools/ProjectGenesis.DevTools.csproj", "{E112CE56-08CD-4F17-94E8-C3866C40AECF}"
@@ -21,10 +19,6 @@ Global
 		{EFF66744-FAF7-461E-B86E-7130E64E16DF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EFF66744-FAF7-461E-B86E-7130E64E16DF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EFF66744-FAF7-461E-B86E-7130E64E16DF}.Release|Any CPU.Build.0 = Release|Any CPU
-		{E07968B0-4405-43ED-9F89-BCAE7390EEAF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{E07968B0-4405-43ED-9F89-BCAE7390EEAF}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{E07968B0-4405-43ED-9F89-BCAE7390EEAF}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{E07968B0-4405-43ED-9F89-BCAE7390EEAF}.Release|Any CPU.Build.0 = Release|Any CPU
 		{F7D5FFDE-43BB-4EFB-B3FE-B0219922B0F2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F7D5FFDE-43BB-4EFB-B3FE-B0219922B0F2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F7D5FFDE-43BB-4EFB-B3FE-B0219922B0F2}.Release|Any CPU.ActiveCfg = Release|Any CPU

@@ -11,8 +11,8 @@
   },
   {
     "Name": "PreloaderNotInstalled",
-    "ZHCN": "⚠ 缺少预加载补丁。请检查创世之书和 DSPCore 的预加载器是否都已安装到 BepInEx/patchers。",
-    "ENUS": "⚠ A preloader patch is missing. Check that both the GenesisBook and DSPCore preloaders are installed in BepInEx/patchers."
+    "ZHCN": "⚠ 缺少出生资源点扩展。请检查 DSPCore.Preloader 是否已安装到 BepInEx/patchers。",
+    "ENUS": "⚠ Extra birth resource slots are missing. Check that DSPCore.Preloader is installed in BepInEx/patchers."
   },
   {
     "Name": "ProjectGenesisNotLoaded",
@@ -243,21 +243,6 @@
     "Name": "负熵奇点不足",
     "ZHCN": "机甲背包负熵奇点数量不足，无法折跃",
     "ENUS": "The mecha does not have enough Negentropy Singularity to Quantum Navigation"
-  },
-  {
-    "Name": "配方额外耗电提示",
-    "ZHCN": "配方额外耗电：",
-    "ENUS": "Additional power consumption: "
-  },
-  {
-    "Name": "此配方允许所有产物溢出运行",
-    "ZHCN": "在所有产物均堆积前不会停止工作。",
-    "ENUS": "Will not stop working until all products are accumulated."
-  },
-  {
-    "Name": "此配方允许x位产物溢出运行",
-    "ZHCN": "此配方的第{0}个产物不会堆积。",
-    "ENUS": "This recipe allows product(s) {0} to overflow."
   },
   {
     "Name": "化学能",

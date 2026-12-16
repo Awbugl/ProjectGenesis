@@ -43,6 +43,7 @@ namespace ProjectGenesis
 
         private void OnDestroy()
         {
+            if (ProductOverflowEntry != null) ProductOverflowEntry.Changed -= UpdateOverflowMasks;
             foreach (var matcher in recipeMatchers) matcher.Dispose();
         }
 
@@ -130,6 +131,7 @@ namespace ProjectGenesis
                 new OptionUi(DisplayName: "ShowMessageBox".TranslateFromJson()));
             ProductOverflowEntry = options.BindIntRange("ProductOverflow", 0, "ProductOverflowAdditionalText".TranslateFromJson(),
                 0, 2, new OptionUi(DisplayName: "ProductOverflow".TranslateFromJson()));
+            ProductOverflowEntry.Changed += UpdateOverflowMasks;
             EmissionScaleEntry = options.BindFloat("EmissionScale", 1f, "EmissionScaleAdditionalText".TranslateFromJson(),
                 new OptionUi(DisplayName: "EmissionScale".TranslateFromJson()));
         }

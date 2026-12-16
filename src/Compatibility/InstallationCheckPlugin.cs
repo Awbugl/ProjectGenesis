@@ -47,12 +47,7 @@ namespace ProjectGenesis.Compatibility
 
             BepinExVersionMatch = currentVersion == PreferBepinExVersion;
 
-            PreloaderInstalled = typeof(GameDesc).GetField(nameof(GameDesc.isFastStartMode))?.FieldType == typeof(bool)
-                && typeof(RecipeProto).GetField(nameof(RecipeProto.PowerFactor))?.FieldType == typeof(int)
-                && typeof(RecipeProto).GetField(nameof(RecipeProto.Overflow))?.FieldType == typeof(int)
-                && typeof(PlanetData).GetField(nameof(PlanetData.birthResourcePoint2))?.FieldType == typeof(Vector3)
-                && typeof(PlanetData).GetField(nameof(PlanetData.birthResourcePoint3))?.FieldType == typeof(Vector3)
-                && typeof(PlanetData).GetField(nameof(PlanetData.birthResourcePoint4))?.FieldType == typeof(Vector3);
+            PreloaderInstalled = DSPCore.PlanetBirthResourcePoints.HasInjectedSlots;
 
             DSPCore.Protos.DataPostLoad(MODGUID, _ => OnMainMenuOpen(), priority: int.MaxValue);
             if (PreloaderInstalled) AwakeCompatibilityPatchers();
