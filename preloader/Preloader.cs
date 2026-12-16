@@ -38,7 +38,7 @@ namespace ProjectGenesis
             type.Fields.Add(new FieldDefinition(name, fieldAttributes, type) { Constant = value, });
         }
 
-        private static void AddTypeField(this AssemblyDefinition assembly, string typeName, string oriFieldName, string newFieldName,
+        internal static void AddTypeField(this AssemblyDefinition assembly, string typeName, string oriFieldName, string newFieldName,
             bool notSerialized = false)
         {
             TypeDefinition type = assembly.GetTypeByName(typeName);
@@ -77,10 +77,6 @@ namespace ProjectGenesis
             veinType.AddEnumField("Sulfur", 18);
             veinType.AddEnumField("Salt", 19);
             veinType.AddEnumField("Tholin", 20);
-
-            assembly.AddTypeField("PlanetData", "birthResourcePoint0", "birthResourcePoint2");
-            assembly.AddTypeField("PlanetData", "birthResourcePoint0", "birthResourcePoint3");
-            assembly.AddTypeField("PlanetData", "birthResourcePoint0", "birthResourcePoint4");
 
             assembly.AddTypeField("GameDesc", "isSandboxMode", "isFastStartMode");
 

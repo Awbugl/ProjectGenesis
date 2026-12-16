@@ -1,5 +1,4 @@
 ﻿using System.IO;
-using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Bootstrap;
@@ -49,8 +48,8 @@ namespace ProjectGenesis.Compatibility
 
             BepinExVersionMatch = currentVersion == PreferBepinExVersion;
 
-            FieldInfo birthResourcePoint2 = AccessTools.DeclaredField(typeof(PlanetData), nameof(PlanetData.birthResourcePoint2));
-            PreloaderInstalled = birthResourcePoint2 != null;
+            PreloaderInstalled = AccessTools.DeclaredField(typeof(GameDesc), nameof(GameDesc.isFastStartMode)) != null
+                && AccessTools.DeclaredField(typeof(PlanetData), nameof(PlanetData.birthResourcePoint4)) != null;
 
             new Harmony(MODGUID).Patch(AccessTools.Method(typeof(VFPreload), nameof(VFPreload.InvokeOnLoadWorkEnded)), null,
                 new HarmonyMethod(typeof(InstallationCheckPlugin), nameof(OnMainMenuOpen)) { priority = Priority.Last, });

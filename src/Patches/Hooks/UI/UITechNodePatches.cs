@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
@@ -31,59 +30,25 @@ namespace ProjectGenesis.Patches
             return matcher.InstructionEnumeration();
         }
 
-        [HarmonyPatch(typeof(UITechTree), nameof(UITechTree.OnTechUnlocked))]
-        [HarmonyPostfix]
-        public static void UITechTree_OnQueueUpdate_Postfix(UITechTree __instance)
+        internal static void RefreshNode(UITechNode node)
         {
-            if (!ProjectGenesis.HideTechModeEntry.Value) return;
+            TechProto tech = node.techProto;
+            if (tech == null || tech.ID > 1999 || tech.IsHiddenTech || node.tree?.page != 0 || !ProjectGenesis.HideTechModeEntry.Value)
+                return;
 
-            RefreshNode(__instance);
-        }
-
-        [HarmonyPatch(typeof(UITechTree), nameof(UITechTree.OnPageChanged))]
-        [HarmonyPostfix]
-        public static void UITechTree_OnPageChanged_Postfix(UITechTree __instance)
-        {
-            if (!ProjectGenesis.HideTechModeEntry.Value) return;
-
-            if (__instance.page != 0) return;
-
-            RefreshNode(__instance);
-        }
-
-        private static void RefreshNode(UITechTree __instance)
-        {
             GameHistoryData history = GameMain.history;
+            bool unlocked = history.TechUnlocked(tech.ID);
+            int[] prerequisites = tech.PreTechs.Length > 0 ? tech.PreTechs : tech.PreTechsImplicit;
+            bool visible = unlocked || prerequisites.Length == 0;
+            for (int i = 0; !visible && i < prerequisites.Length; i++)
+                visible = history.TechUnlocked(prerequisites[i]);
 
-            foreach ((int techId, UITechNode node) in __instance.nodes)
-            {
-                TechProto tech = node?.techProto;
-                if (techId > 1999 || node == null || tech.IsHiddenTech) continue;
-
-                bool techUnlocked = history.TechUnlocked(techId);
-                bool active = techUnlocked;
-                if (tech.PreTechs.Length > 0)
-                    active |= tech.PreTechs.Any(history.TechUnlocked);
-                else if (tech.PreTechsImplicit.Length > 0)
-                    active |= tech.PreTechsImplicit.Any(history.TechUnlocked);
-                else
-                    active = true;
-
-                node.gameObject.SetActive(active);
-
-                if (node.techProto.postTechArray.Length > 0) node.connGroup.gameObject.SetActive(techUnlocked);
-            }
+            if (node.gameObject.activeSelf != visible) node.gameObject.SetActive(visible);
+            if (tech.postTechArray.Length > 0 && node.connGroup.gameObject.activeSelf != unlocked)
+                node.connGroup.gameObject.SetActive(unlocked);
         }
 
-        [HarmonyPatch(typeof(UITechNode), nameof(UITechNode.HasPrerequisite))]
-        [HarmonyPatch(typeof(UITechNode), nameof(UITechNode.DeterminePrerequisiteSuffice))]
-        [HarmonyPrefix]
-        public static bool UITechNode_Prerequisite_Prefix(ref bool __result)
-        {
-            __result = false;
-            return false;
-        }
-
+        // 原版初始化会直接按升级等级索引元数据表，独立于 HasPrerequisite 的判定。
         [HarmonyPatch(typeof(UITechNode), nameof(UITechNode.SetTechPrerequisite))]
         [HarmonyPrefix]
         public static bool UITechNode_Prerequisite_Prefix() => false;

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using BepInEx.Bootstrap;
+using DSPCore;
 using GalacticScale;
 using HarmonyLib;
 using ProjectGenesis.Patches;
@@ -439,7 +440,7 @@ namespace ProjectGenesis.Compatibility
             if (theme.PlanetType == EPlanetType.Gas) { GasGiantModify(ref theme); }
             else
             {
-                ModifyThemeData(ref theme);
+                ModifyThemeData(theme);
 
                 if (theme.WaterItemId == ProtoID.I水) theme.WaterItemId = ProtoID.I海水;
 
@@ -457,20 +458,8 @@ namespace ProjectGenesis.Compatibility
                         theme.Distribute = EThemeDistribute.Interstellar;
                         Themes.Savanna.InitMaterials();
                         theme.oceanMat = Themes.Savanna.oceanMat;
-                        RemoveVein(ref theme, 0);
-                        RemoveVein(ref theme, 1);
-                        RemoveVein(ref theme, 2);
-                        RemoveVein(ref theme, 3);
-                        RemoveVein(ref theme, 14);
 
                         break;
-
-                    case 13:
-                        RemoveVein(ref theme, 0);
-                        RemoveVein(ref theme, 14);
-
-                        break;
-
 
                     case 19:
                     case 25:
@@ -497,67 +486,30 @@ namespace ProjectGenesis.Compatibility
             }
         }
 
-        private static void ModifyThemeData(ref GSTheme theme)
+        private static void ModifyThemeData(GSTheme theme)
         {
-            float themeWind = theme.Wind;
-
-            if (ThemeDatas.TryGetValue(theme.LDBThemeId, out ThemeData value))
+            // GS 的 ToProto 还会初始化环境和材质，这里只交换资源数据。
+            var resources = new ThemeProto
             {
-                if (themeWind == 0)
-                {
-                    theme.GasItems = Array.Empty<int>();
-                    theme.GasSpeeds = Array.Empty<float>();
-                }
-                else
-                {
-                    theme.GasItems = value.GasItems;
-                    theme.GasSpeeds = value.GasSpeedFactors.Select(factor => themeWind * factor).ToArray();
-                }
-
-                theme.RareVeins = theme.RareVeins.Concat(value.RareVeins).ToArray();
-                theme.RareSettings = theme.RareSettings.Concat(value.RareSettings).ToArray();
-            }
-            else if (theme.GasItems == null || theme.GasItems.Length == 0)
+                ID = theme.LDBThemeId, PlanetType = theme.PlanetType, Wind = theme.Wind,
+                GasItems = theme.GasItems, GasSpeeds = theme.GasSpeeds,
+                RareVeins = theme.RareVeins, RareSettings = theme.RareSettings,
+                VeinSpot = theme.VeinSpot, VeinCount = theme.VeinCount, VeinOpacity = theme.VeinOpacity,
+            };
+            ModifyTerrestrialResources(resources);
+            if (theme.LDBThemeId == 12)
             {
-                switch (theme.PlanetType)
-                {
-                    case EPlanetType.Ocean:
-                        theme.GasItems = new[] { ProtoID.I氮, ProtoID.I氧, };
-                        theme.GasSpeeds = new float[] { themeWind * 0.7f, themeWind * 0.18f, };
-
-                        break;
-
-                    default:
-                        theme.GasItems = new[] { ProtoID.I二氧化碳, };
-                        theme.GasSpeeds = new float[] { themeWind * 0.8f, };
-
-                        break;
-                }
+                resources.SetVeinDistribution((int)EVeinType.Silicium, 0, 0f, 0f);
+                resources.SetVeinDistribution((int)EVeinType.Titanium, 0, 0f, 0f);
             }
 
-            Array.Resize(ref theme.VeinSpot, 15);
-            Array.Resize(ref theme.VeinCount, 15);
-            Array.Resize(ref theme.VeinOpacity, 15);
-
-            // Aluminum
-            theme.VeinSpot[14] = (theme.VeinSpot[0] + theme.VeinSpot[1]) / 2;
-            theme.VeinCount[14] = (theme.VeinCount[0] + theme.VeinCount[1]) / 2;
-            theme.VeinOpacity[14] = (theme.VeinOpacity[0] + theme.VeinOpacity[1]) / 2;
-
-            // Coal
-            if (!theme.GasItems.Contains(ProtoID.I氧)) { RemoveVein(ref theme, 5); }
-            else
-            {
-                theme.VeinSpot[5] += 1;
-                theme.VeinCount[5] *= 1.1f;
-            }
-        }
-
-        private static void RemoveVein(ref GSTheme theme, int id)
-        {
-            theme.VeinSpot[id] = 0;
-            theme.VeinCount[id] = 0f;
-            theme.VeinOpacity[id] = 0f;
+            theme.GasItems = resources.GasItems;
+            theme.GasSpeeds = resources.GasSpeeds;
+            theme.RareVeins = resources.RareVeins;
+            theme.RareSettings = resources.RareSettings;
+            theme.VeinSpot = resources.VeinSpot;
+            theme.VeinCount = resources.VeinCount;
+            theme.VeinOpacity = resources.VeinOpacity;
         }
     }
 }

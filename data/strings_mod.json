@@ -11,8 +11,8 @@
   },
   {
     "Name": "PreloaderNotInstalled",
-    "ZHCN": "⚠ 未检测到创世之书patch补丁！请检查您是否正确安装了创世之书mod。",
-    "ENUS": "⚠ GenesisBook Preloader patch has not been detected, please check your installation, make sure you followed installation instructions correctly."
+    "ZHCN": "⚠ 缺少预加载补丁。请检查创世之书和 DSPCore 的预加载器是否都已安装到 BepInEx/patchers。",
+    "ENUS": "⚠ A preloader patch is missing. Check that both the GenesisBook and DSPCore preloaders are installed in BepInEx/patchers."
   },
   {
     "Name": "ProjectGenesisNotLoaded",

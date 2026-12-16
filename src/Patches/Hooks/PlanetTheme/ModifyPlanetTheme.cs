@@ -1,59 +1,50 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
+using DSPCore;
 using ProjectGenesis.Utils;
 
 namespace ProjectGenesis.Patches
 {
     internal static partial class ModifyPlanetTheme
     {
-        internal static void ModifyPlanetThemeDataVanilla()
+        internal static void RegisterPlanetThemes(ModContext mod)
         {
-            foreach (ThemeProto theme in LDB.themes.dataArray) ModifyThemeVanilla(theme);
-        }
-
-        private static void ModifyThemeVanilla(ThemeProto theme)
-        {
-            if (theme.PlanetType == EPlanetType.Gas) { GasGiantModify(theme); }
-            else
+            // 主菜单重新加载会重建 DSPCore 缓存，同一主题的煤矿加成只计算一次。
+            var applied = new HashSet<ThemeProto>();
+            mod.ModifyAllPlanetThemes(theme =>
             {
-                ModifyThemeData(theme);
-
-                if (theme.WaterItemId == ProtoID.I水) theme.WaterItemId = ProtoID.I海水;
-
-                switch (theme.ID)
+                if (!applied.Add(theme)) return;
+                if (theme.PlanetType == EPlanetType.Gas) GasGiantModify(theme);
+                else
                 {
-                    case 8:
-                        theme.WaterItemId = ProtoID.I水;
-                        theme.Distribute = EThemeDistribute.Interstellar;
-
-                        break;
-
-                    case 12:
-                        theme.WaterItemId = ProtoID.I硝酸;
-                        theme.WaterHeight = -0.1f;
-                        theme.Distribute = EThemeDistribute.Interstellar;
-                        theme.oceanMat = LDB.themes.Select(22).oceanMat;
-                        RemoveVein(theme, 0);
-                        RemoveVein(theme, 1);
-                        RemoveVein(theme, 14);
-
-                        break;
-
-                    case 13:
-                        RemoveVein(theme, 0);
-                        RemoveVein(theme, 14);
-
-                        break;
-
-                    case 24:
-                        theme.WaterItemId = ProtoID.I甲烷;
-                        theme.WaterHeight = -0.1f;
-                        theme.Distribute = EThemeDistribute.Interstellar;
-                        theme.oceanMat = LDB.themes.Select(16).oceanMat;
-
-                        break;
+                    ModifyTerrestrialResources(theme);
+                    if (theme.WaterItemId == ProtoID.I水) theme.WaterItemId = ProtoID.I海水;
                 }
-            }
+            });
+
+            mod.ModifyPlanetTheme(8, theme =>
+            {
+                if (theme.PlanetType == EPlanetType.Gas) return;
+                theme.WaterItemId = ProtoID.I水;
+                theme.Distribute = EThemeDistribute.Interstellar;
+            });
+            mod.ModifyPlanetTheme(12, theme =>
+            {
+                if (theme.PlanetType == EPlanetType.Gas) return;
+                theme.WaterItemId = ProtoID.I硝酸;
+                theme.WaterHeight = -0.1f;
+                theme.Distribute = EThemeDistribute.Interstellar;
+                theme.oceanMat = LDB.themes.Select(22).oceanMat;
+            });
+            mod.ModifyPlanetTheme(24, theme =>
+            {
+                if (theme.PlanetType == EPlanetType.Gas) return;
+                theme.WaterItemId = ProtoID.I甲烷;
+                theme.WaterHeight = -0.1f;
+                theme.Distribute = EThemeDistribute.Interstellar;
+                theme.oceanMat = LDB.themes.Select(16).oceanMat;
+            });
         }
 
         private static void GasGiantModify(ThemeProto theme)
@@ -62,97 +53,98 @@ namespace ProjectGenesis.Patches
 
             if (theme.GasItems[0] == ProtoID.I可燃冰 && theme.GasItems[1] == ProtoID.I氢)
             {
-                theme.GasItems = new[] { ProtoID.I氢, ProtoID.I甲烷, ProtoID.I氨, };
-                theme.GasSpeeds = new float[] { theme.GasSpeeds[1], theme.GasSpeeds[1] * 0.7f, theme.GasSpeeds[1] * 0.6f, };
+                float hydrogen = theme.GasSpeeds[1];
+                theme.SetGasGiantResources(new[] { ProtoID.I氢, ProtoID.I甲烷, ProtoID.I氨 },
+                    new[] { hydrogen, hydrogen * 0.7f, hydrogen * 0.6f });
             }
             else if (theme.GasItems[0] == ProtoID.I氢 && theme.GasItems[1] == ProtoID.I重氢)
             {
-                if (theme.GasSpeeds[1] < 0.1f)
+                float hydrogen = theme.GasSpeeds[0];
+                float deuterium = theme.GasSpeeds[1];
+                if (deuterium > 0.15f)
                 {
-                    theme.GasItems = new[] { ProtoID.I氢, ProtoID.I氦, ProtoID.I重氢, };
-                    var heliumGasSpeed =
-                        (float)Maths.Clamp(0.2f - theme.GasSpeeds[1], theme.GasSpeeds[1] + 0.02f, theme.GasSpeeds[0] - 0.01f);
-                    theme.GasSpeeds = new float[] { theme.GasSpeeds[0] - heliumGasSpeed, heliumGasSpeed, theme.GasSpeeds[1], };
-                }
-                else if (theme.GasSpeeds[1] > 0.15f)
-                {
-                    // 氦三已删除，高速气巨第三产物改为 氦
-                    theme.GasItems = new[] { ProtoID.I氢, ProtoID.I重氢, ProtoID.I氦, };
-                    var heliumGasSpeed = (float)Maths.Clamp(0.2f - theme.GasSpeeds[1], 0.01f, theme.GasSpeeds[1] - 0.01f);
-                    theme.GasSpeeds = new float[] { theme.GasSpeeds[0] - heliumGasSpeed, theme.GasSpeeds[1], heliumGasSpeed, };
+                    var helium = (float)Maths.Clamp(0.2f - deuterium, 0.01f, deuterium - 0.01f);
+                    theme.SetGasGiantResources(new[] { ProtoID.I氢, ProtoID.I重氢, ProtoID.I氦 },
+                        new[] { hydrogen - helium, deuterium, helium });
                 }
                 else
                 {
-                    // for mod compat
-                    theme.GasItems = new[] { ProtoID.I氢, ProtoID.I氦, ProtoID.I重氢, };
-                    var heliumGasSpeed =
-                        (float)Maths.Clamp(0.3f - theme.GasSpeeds[1], theme.GasSpeeds[1] + 0.02f, theme.GasSpeeds[0] - 0.01f);
-                    theme.GasSpeeds = new float[] { theme.GasSpeeds[0] - heliumGasSpeed, heliumGasSpeed, theme.GasSpeeds[1], };
+                    float total = deuterium < 0.1f ? 0.2f : 0.3f;
+                    var helium = (float)Maths.Clamp(total - deuterium, deuterium + 0.02f, hydrogen - 0.01f);
+                    theme.SetGasGiantResources(new[] { ProtoID.I氢, ProtoID.I氦, ProtoID.I重氢 },
+                        new[] { hydrogen - helium, helium, deuterium });
                 }
             }
         }
 
-        private static void ModifyThemeData(ThemeProto theme)
+        private static void AddRareVeins(ThemeProto theme, ThemeData value)
         {
-            float themeWind = theme.Wind;
+            if (value.RareVeins.Length == 0) return;
 
-            if (ThemeDatas.TryGetValue(theme.ID, out ThemeData value))
+            // GenerateVeins 按条目依次抽取。同种矿已有规则时，保留两次抽取和后续随机序列。
+            if (theme.RareVeins != null && theme.RareVeins.Intersect(value.RareVeins).Any())
             {
-                if (themeWind == 0)
-                {
-                    theme.GasItems = Array.Empty<int>();
-                    theme.GasSpeeds = Array.Empty<float>();
-                }
-                else
-                {
-                    theme.GasItems = value.GasItems;
-                    theme.GasSpeeds = value.GasSpeedFactors.Select(factor => themeWind * factor).ToArray();
-                }
-
                 theme.RareVeins = theme.RareVeins.Concat(value.RareVeins).ToArray();
                 theme.RareSettings = theme.RareSettings.Concat(value.RareSettings).ToArray();
+                return;
+            }
+
+            float[] settings = value.RareSettings;
+            for (int i = 0; i < value.RareVeins.Length; i++)
+            {
+                int offset = i * 4;
+                theme.SetRareVein(value.RareVeins[i], settings[offset], settings[offset + 1], settings[offset + 2], settings[offset + 3]);
+            }
+        }
+
+        internal static void ModifyTerrestrialResources(ThemeProto theme)
+        {
+            float wind = theme.Wind;
+            if (ThemeDatas.TryGetValue(theme.ID, out ThemeData value))
+            {
+                theme.GasItems = wind == 0 ? Array.Empty<int>() : value.GasItems;
+                theme.GasSpeeds = wind == 0 ? Array.Empty<float>() : value.GasSpeedFactors.Select(factor => wind * factor).ToArray();
+
+                AddRareVeins(theme, value);
             }
             else if (theme.GasItems == null || theme.GasItems.Length == 0)
             {
-                switch (theme.PlanetType)
+                if (theme.PlanetType == EPlanetType.Ocean)
                 {
-                    case EPlanetType.Ocean:
-                        theme.GasItems = new[] { ProtoID.I氮, ProtoID.I氧, };
-                        theme.GasSpeeds = new float[] { themeWind * 0.7f, themeWind * 0.18f, };
-
-                        break;
-
-                    default:
-                        theme.GasItems = new[] { ProtoID.I二氧化碳, };
-                        theme.GasSpeeds = new float[] { themeWind * 0.8f, };
-
-                        break;
+                    theme.GasItems = new[] { ProtoID.I氮, ProtoID.I氧 };
+                    theme.GasSpeeds = new[] { wind * 0.7f, wind * 0.18f };
+                }
+                else
+                {
+                    theme.GasItems = new[] { ProtoID.I二氧化碳 };
+                    theme.GasSpeeds = new[] { wind * 0.8f };
                 }
             }
 
-            Array.Resize(ref theme.VeinSpot, 15);
-            Array.Resize(ref theme.VeinCount, 15);
-            Array.Resize(ref theme.VeinOpacity, 15);
-
-            // Aluminum
-            theme.VeinSpot[14] = (theme.VeinSpot[0] + theme.VeinSpot[1]) / 2;
-            theme.VeinCount[14] = (theme.VeinCount[0] + theme.VeinCount[1]) / 2;
-            theme.VeinOpacity[14] = (theme.VeinOpacity[0] + theme.VeinOpacity[1]) / 2;
-
-            // Coal
-            if (!theme.GasItems.Contains(ProtoID.I氧)) { RemoveVein(theme, 5); }
+            // 戈壁和火山灰没有铁、铝，戈壁还没有铜。其余主题的铝矿取铁铜均值。
+            if (theme.ID == 12 || theme.ID == 13)
+            {
+                theme.SetVeinDistribution((int)EVeinType.Iron, 0, 0f, 0f);
+                if (theme.ID == 12) theme.SetVeinDistribution((int)EVeinType.Copper, 0, 0f, 0f);
+                theme.SetVeinDistribution((int)EVeinType.Aluminum, 0, 0f, 0f);
+            }
             else
             {
-                theme.VeinSpot[5] += 1;
-                theme.VeinCount[5] *= 1.1f;
+                theme.SetVeinDistribution((int)EVeinType.Aluminum,
+                    (At(theme.VeinSpot, 0) + At(theme.VeinSpot, 1)) / 2,
+                    (At(theme.VeinCount, 0) + At(theme.VeinCount, 1)) / 2,
+                    (At(theme.VeinOpacity, 0) + At(theme.VeinOpacity, 1)) / 2);
             }
-        }
 
-        private static void RemoveVein(ThemeProto theme, int id)
-        {
-            theme.VeinSpot[id] = 0;
-            theme.VeinCount[id] = 0f;
-            theme.VeinOpacity[id] = 0f;
+            const int coal = (int)EVeinType.Coal - 1;
+            if (theme.GasItems.Contains(ProtoID.I氧))
+                theme.SetVeinDistribution((int)EVeinType.Coal, theme.VeinSpot[coal] + 1,
+                    theme.VeinCount[coal] * 1.1f, theme.VeinOpacity[coal]);
+            else
+                theme.SetVeinDistribution((int)EVeinType.Coal, 0, 0f, 0f);
+
+            // 部分扩展主题没有提供完整的铁铜分布。
+            static T At<T>(T[] values, int index) => values != null && index < values.Length ? values[index] : default;
         }
     }
 }

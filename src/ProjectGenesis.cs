@@ -51,6 +51,10 @@ namespace ProjectGenesis
                 "GenesisBook total overhaul of vanilla items, recipes, veins, planets, and tech tree");
             RegisterStrings(mod);
             RegisterOptions(mod);
+            Achievements.BlockCompetitiveUpload(MODGUID);
+            RegisterVeins(mod);
+            RegisterPlanetThemes(mod);
+            Techs.OnNodeRefresh(UITechNodePatches.RefreshNode);
 
             mod.MountResourceAssembly(mod.Assembly, "ProjectGenesis.assets.sprite.", "Assets/texpack/");
             mod.MountAssetBundle("genesis-models", "Assets/genesis-models/", "Assets/genesis-models");
@@ -90,10 +94,7 @@ namespace ProjectGenesis
             });
             mod.DataUpdates(data =>
             {
-                ModifyVeinData();
                 AddEffectEmitterProto();
-                ModifyPlanetThemeDataVanilla();
-                VeinsInitialized = true;
                 ModifyUpgradeTeches();
                 PrefabDescPostFix();
             });
@@ -107,7 +108,7 @@ namespace ProjectGenesis
 
         private static void RegisterOptions(ModContext mod)
         {
-            OptionSection options = mod.OptionsSection("config", MODNAME);
+            OptionSection options = mod.OptionsSection("config", MODNAME).ForSettingsPage();
             HideTechModeEntry = options.BindBool("HideTechMode", true, "HideTechModeAdditionalText".TranslateFromJsonSpecial(),
                 new OptionUi(DisplayName: "HideTechMode".TranslateFromJsonSpecial()));
             ShowMessageBoxEntry = options.BindBool("ShowMessageBox", true, "ShowMessageBoxAdditionalText".TranslateFromJsonSpecial(),
@@ -175,13 +176,13 @@ namespace ProjectGenesis
 
             ApplyGoalsChild();
             ModifyEnemyHpUpgrade();
-            SetMinerMk2Color();
             SetChemicalRecipeFcol();
             SetEffectEmitterProto();
             VFEffectEmitter.Init();
 
             foreach (TechProto tech in LDB.techs.dataArray)
             {
+                tech.PrerequisiteWhen(_ => false);
                 if (tech.PreTechsImplicit != null && tech.PreTechs != null)
                     tech.PreTechsImplicit = tech.PreTechsImplicit.Except(tech.PreTechs).ToArray();
                 if (tech.UnlockRecipes != null) tech.UnlockRecipes = tech.UnlockRecipes.Distinct().ToArray();

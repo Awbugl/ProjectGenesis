@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using DSPCore;
 using HarmonyLib;
 using ProjectGenesis.Utils;
 using UnityEngine;
@@ -15,142 +16,39 @@ namespace ProjectGenesis.Patches
 {
     public static partial class AddVeinPatches
     {
-        internal const sbyte VeinTypeCount = 21;
-        internal static volatile bool VeinsInitialized;
+        internal const sbyte VeinTypeCount = (sbyte)EVeinType.Tholin + 1;
 
-        internal static int GetVeinTypeCount() => VeinsInitialized ? VeinTypeCount : 15;
-
-        internal static readonly Color32[] VeinColors =
+        internal static void RegisterVeins(ModContext mod)
         {
-            new Color(0.538f, 0.538f, 0.538f), // Default
-            new Color(0.288f, 0.587f, 0.858f), // Iron
-            new Color(1.000f, 0.490f, 0.307f), // Copper
-            new Color(0.214f, 0.745f, 0.531f), // Silicium
-            new Color(1.000f, 1.000f, 1.000f), // Titanium
-            new Color(0.483f, 0.461f, 0.444f), // Stone
-            new Color(0.113f, 0.130f, 0.140f), // Coal
-            new Color(0.000f, 0.000f, 0.000f), // Oil
-            new Color(1.000f, 1.000f, 1.000f), // Fireice
-            new Color(0.489f, 0.601f, 0.745f), // Diamond
-            new Color(0.091f, 0.377f, 0.217f), // Fractal
-            new Color(0.538f, 0.613f, 0.078f), // Crysrub
-            new Color(0.575f, 0.270f, 0.830f), // Grat
-            new Color(0.571f, 0.708f, 0.647f), // Bamboo
-            new Color(0.349f, 0.222f, 0.247f), // Mag
-            new Color(0.538f, 0.538f, 0.538f), // Aluminum
-            new Color(0.685f, 0.792f, 0.000f), // Radioactive
-            new Color(0.113f, 0.130f, 0.140f), // Niobium
-            new Color(0.965f, 0.867f, 0.352f), // Sulfur
-            new Color(0.941f, 0.941f, 0.941f), // Sodium chloride
-            new Color(0.745f, 0.231f, 0.110f), // Tholin
-        };
+            // 存档、主题表和 Galactic Scale 都按固定编号识别矿种。先检查显式占位，避免 DSPCore 回退到其他编号。
+            foreach ((int id, VeinDescriptor vein) in Veins.GetAll())
+                if (id >= (int)EVeinType.Aluminum && id < VeinTypeCount && vein.PreferredVeinId == id && vein.OwnerModGuid != mod.Guid)
+                    throw new InvalidOperationException($"GenesisBook vein ID {id} is reserved by {vein.OwnerModGuid}:{vein.Id}");
 
-        internal static void ModifyVeinData()
-        {
-            AddVeinProtos(NewVein(15, "铝矿脉", "I铝矿", "Assets/texpack/V铝矿脉", "lvkm", ProtoID.I铝矿, 25, 1, 60),
-                NewVein(16, "放射性矿脉", "I放射性矿物", "Assets/texpack/V放射晶体矿脉", "fsxkm", ProtoID.I放射性矿物, 35, 2, 90),
-                NewVein(17, "铌矿脉", "I铌矿", "Assets/texpack/V铌矿脉", "wukm", ProtoID.I铌矿, 34, 1, 120),
-                NewVein(18, "硫矿脉", "I硫矿", "Assets/texpack/V硫矿脉", "liukm", ProtoID.I硫矿, 36, 1, 90),
-                NewVein(19, "萤石矿脉", "I萤石", "Assets/texpack/V萤石矿脉", "yskm", ProtoID.I萤石, 37, 2, 30),
-                NewVein(20, "托林矿脉", "I焦油", "Assets/texpack/V托林矿脉", "tlkm", ProtoID.I焦油, 38, 2, 90));
-            return;
-
-            VeinProto NewVein(int id, string name, string description, string iconPath, string iconTag, int miningItem, int miningEffect,
-                int modelIndex, int miningTime) =>
-                new VeinProto
-                {
-                    ID = id,
-                    Name = name,
-                    Description = description,
-                    IconPath = iconPath,
-                    IconTag = iconTag,
-                    MiningItem = miningItem,
-                    MiningEffect = miningEffect,
-                    ModelIndex = modelIndex,
-                    MiningTime = miningTime,
-                    CircleRadius = 1,
-                    MinerBaseModelIndex = 58,
-                    MinerCircleModelIndex = 59,
-                    MiningAudio = 122,
-                    ModelCount = 1,
-                };
+            mod.AddVein("aluminum", "铝矿脉", "I铝矿", ProtoID.I铝矿, new Color(0.538f, 0.538f, 0.538f),
+                "Assets/texpack/V铝矿脉", "lvkm", preferredVeinId: (int)EVeinType.Aluminum, miningEffect: 25, configure: PreloadVein);
+            mod.AddVein("radioactive", "放射性矿脉", "I放射性矿物", ProtoID.I放射性矿物, EffectColors[35],
+                "Assets/texpack/V放射晶体矿脉", "fsxkm", preferredVeinId: (int)EVeinType.Radioactive, miningTime: 90,
+                miningEffect: 35, modelIndex: 2, configure: PreloadVein);
+            mod.AddVein("niobium", "铌矿脉", "I铌矿", ProtoID.I铌矿, new Color(0.113f, 0.130f, 0.140f),
+                "Assets/texpack/V铌矿脉", "wukm", preferredVeinId: (int)EVeinType.Niobium, miningTime: 120,
+                miningEffect: 34, showInSandbox: false, configure: PreloadVein);
+            mod.AddVein("sulfur", "硫矿脉", "I硫矿", ProtoID.I硫矿, EffectColors[36],
+                "Assets/texpack/V硫矿脉", "liukm", preferredVeinId: (int)EVeinType.Sulfur, miningTime: 90,
+                miningEffect: 36, showInSandbox: false, configure: PreloadVein);
+            mod.AddVein("fluorite", "萤石矿脉", "I萤石", ProtoID.I萤石, EffectColors[37],
+                "Assets/texpack/V萤石矿脉", "yskm", preferredVeinId: (int)EVeinType.Salt, miningTime: 30,
+                miningEffect: 37, modelIndex: 2, showInSandbox: false, configure: PreloadVein);
+            mod.AddVein("tholin", "托林矿脉", "I焦油", ProtoID.I焦油, EffectColors[38],
+                "Assets/texpack/V托林矿脉", "tlkm", preferredVeinId: (int)EVeinType.Tholin, miningTime: 90,
+                miningEffect: 38, modelIndex: 2, showInSandbox: false, configure: PreloadVein);
         }
 
-        private static void AddVeinProtos(params VeinProto[] protos)
+        private static void PreloadVein(VeinProto vein)
         {
-            VeinProtoSet veins = LDB.veins;
-
-            int dataArrayLength = veins.dataArray.Length;
-
-            Array.Resize(ref veins.dataArray, dataArrayLength + protos.Length);
-
-            for (var index = 0; index < protos.Length; ++index) veins.dataArray[dataArrayLength + index] = protos[index];
-
-            veins.OnAfterDeserialize();
-        }
-
-        internal static void SetMinerMk2Color()
-        {
-            Texture texture = TextureHelper.GetTexture("大矿机渲染索引");
-            int veinColorTex = Shader.PropertyToID("_VeinColorTex");
-
-            ref PrefabDesc prefabDesc = ref LDB.models.Select(256).prefabDesc;
-            prefabDesc.materials[0].SetTexture(veinColorTex, texture);
-            ref Material[] prefabDescLODMaterial = ref prefabDesc.lodMaterials[0];
-            prefabDescLODMaterial[0].SetTexture(veinColorTex, texture);
-            prefabDescLODMaterial[1].SetTexture(veinColorTex, texture);
-            prefabDescLODMaterial[2].SetTexture(veinColorTex, texture);
-
-            prefabDesc = ref LDB.models.Select(59).prefabDesc;
-            prefabDescLODMaterial = ref prefabDesc.lodMaterials[0];
-            prefabDescLODMaterial[1].SetTexture(veinColorTex, texture);
-            prefabDescLODMaterial[2].SetTexture(veinColorTex, texture);
-            prefabDescLODMaterial[3].SetTexture(veinColorTex, texture);
-        }
-
-        [HarmonyPatch(typeof(UISandboxMenu), nameof(UISandboxMenu.StaticLoad))]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> UISandboxMenu_StaticLoad_Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            var matcher = new CodeMatcher(instructions);
-
-            matcher.MatchForward(false, new CodeMatch(OpCodes.Ldloc_0),
-                new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(LDB), nameof(LDB.veins))), new CodeMatch(OpCodes.Ldfld),
-                new CodeMatch(OpCodes.Ldlen));
-
-            matcher.Advance(1).SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)14))
-               .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Nop)).SetInstructionAndAdvance(new CodeInstruction(OpCodes.Nop))
-               .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Nop));
-
-            return matcher.InstructionEnumeration();
-        }
-
-        [HarmonyPatch(typeof(UISandboxMenu), nameof(UISandboxMenu.StaticLoad))]
-        [HarmonyPostfix]
-        public static void UISandboxMenu_StaticLoad_Postfix()
-        {
-            UISandboxMenu.veinProtos[1, 7] = LDB.veins.Select(15);
-            UISandboxMenu.veinProtos[1, 8] = LDB.veins.Select(16);
-        }
-
-        [HarmonyPatch(typeof(PlanetAlgorithm), nameof(PlanetAlgorithm.GenerateVeins))]
-        [HarmonyPatch(typeof(PlanetAlgorithm7), nameof(PlanetAlgorithm7.GenerateVeins))]
-        [HarmonyPatch(typeof(PlanetAlgorithm11), nameof(PlanetAlgorithm11.GenerateVeins))]
-        [HarmonyPatch(typeof(PlanetAlgorithm12), nameof(PlanetAlgorithm12.GenerateVeins))]
-        [HarmonyPatch(typeof(PlanetAlgorithm13), nameof(PlanetAlgorithm13.GenerateVeins))]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> PlanetAlgorithm_GenerateVeins_ResizeVeinList_Transpiler(
-            IEnumerable<CodeInstruction> instructions)
-        {
-            var matcher = new CodeMatcher(instructions);
-
-            // for (int type = 1; type < 15; type++)
-            // match with the branch: since 0.10.35 "veinCount * 15 / 100" (underwater oil percentage) comes first
-            matcher.MatchForward(false, new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15), CodeMatchUtils.Bge);
-            matcher.SetInstructionAndAdvance(new CodeInstruction(OpCodes.Call,
-                AccessTools.Method(typeof(AddVeinPatches), nameof(GetVeinTypeCount))));
-
-            return matcher.InstructionEnumeration();
+            // DSPCore 写入自定义矿脉时，原版 Preload 和 InitProductionMask 已经执行完毕。
+            vein.Preload();
+            LDB.items.Select(vein.MiningItem).productionMask |= 4;
         }
 
         [HarmonyPatch(typeof(PlanetAlgorithm), nameof(PlanetAlgorithm.GenerateVeins))]
@@ -261,7 +159,8 @@ namespace ProjectGenesis.Patches
 
         public static void InitBirthVeinVectors(PlanetAlgorithm algorithm)
         {
-            algorithm.veinVectorTypes[2] = VeinsInitialized ? EVeinType.Aluminum : EVeinType.Iron;
+            algorithm.veinVectorTypes[2] = PlanetModelingManager.veinProtos.Length > (int)EVeinType.Aluminum
+                ? EVeinType.Aluminum : EVeinType.Iron;
             algorithm.veinVectors[2] = algorithm.planet.birthResourcePoint2;
             algorithm.veinVectorTypes[3] = EVeinType.Coal;
             algorithm.veinVectors[3] = algorithm.planet.birthResourcePoint3;
