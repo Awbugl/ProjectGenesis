@@ -39,6 +39,13 @@ namespace ProjectGenesis
         internal static OptionEntry<int> ProductOverflowEntry;
         internal static OptionEntry<float> EmissionScaleEntry;
 
+        private IDisposable[] recipeMatchers = Array.Empty<IDisposable>();
+
+        private void OnDestroy()
+        {
+            foreach (var matcher in recipeMatchers) matcher.Dispose();
+        }
+
         public void Awake()
         {
             logger = Logger;
@@ -50,8 +57,13 @@ namespace ProjectGenesis
             mod.ClaimExclusiveDomain(ExclusiveDomains.VanillaOverhaul,
                 "GenesisBook total overhaul of vanilla items, recipes, veins, planets, and tech tree");
             RegisterStrings(mod);
+            if (!PreloaderInstalled)
+            {
+                enabled = false;
+                return;
+            }
             RegisterOptions(mod);
-            Achievements.BlockCompetitiveUpload(MODGUID);
+            mod.BlockCompetitiveUpload();
             RegisterVeins(mod);
             RegisterPlanetThemes(mod);
             Techs.OnNodeRefresh(UITechNodePatches.RefreshNode);
@@ -71,6 +83,7 @@ namespace ProjectGenesis
             mod.RegisterModSyncWhenWorldReady(VERSION, Export, Import);
             MultiplayerPackets.Register(mod);
             MegaAssemblerPatches.RegisterBlueprints(mod);
+            recipeMatchers = MegaAssemblerPatches.RegisterRecipeMatchers();
 
             var harmony = new Harmony(mod.Guid);
             foreach (Type type in mod.Assembly.GetTypes())
@@ -109,14 +122,14 @@ namespace ProjectGenesis
         private static void RegisterOptions(ModContext mod)
         {
             OptionSection options = mod.OptionsSection("config", MODNAME).ForSettingsPage();
-            HideTechModeEntry = options.BindBool("HideTechMode", true, "HideTechModeAdditionalText".TranslateFromJsonSpecial(),
-                new OptionUi(DisplayName: "HideTechMode".TranslateFromJsonSpecial()));
-            ShowMessageBoxEntry = options.BindBool("ShowMessageBox", true, "ShowMessageBoxAdditionalText".TranslateFromJsonSpecial(),
-                new OptionUi(DisplayName: "ShowMessageBox".TranslateFromJsonSpecial()));
-            ProductOverflowEntry = options.BindIntRange("ProductOverflow", 0, "ProductOverflowAdditionalText".TranslateFromJsonSpecial(),
-                0, 2, new OptionUi(DisplayName: "ProductOverflow".TranslateFromJsonSpecial()));
-            EmissionScaleEntry = options.BindFloat("EmissionScale", 1f, "EmissionScaleAdditionalText".TranslateFromJsonSpecial(),
-                new OptionUi(DisplayName: "EmissionScale".TranslateFromJsonSpecial()));
+            HideTechModeEntry = options.BindBool("HideTechMode", true, "HideTechModeAdditionalText".TranslateFromJson(),
+                new OptionUi(DisplayName: "HideTechMode".TranslateFromJson()));
+            ShowMessageBoxEntry = options.BindBool("ShowMessageBox", true, "ShowMessageBoxAdditionalText".TranslateFromJson(),
+                new OptionUi(DisplayName: "ShowMessageBox".TranslateFromJson()));
+            ProductOverflowEntry = options.BindIntRange("ProductOverflow", 0, "ProductOverflowAdditionalText".TranslateFromJson(),
+                0, 2, new OptionUi(DisplayName: "ProductOverflow".TranslateFromJson()));
+            EmissionScaleEntry = options.BindFloat("EmissionScale", 1f, "EmissionScaleAdditionalText".TranslateFromJson(),
+                new OptionUi(DisplayName: "EmissionScale".TranslateFromJson()));
         }
 
         public void Export(BinaryWriter w)
@@ -153,7 +166,8 @@ namespace ProjectGenesis
 
         private static void FinalizeProtos(ProtoPhaseContext data)
         {
-            MegaAssemblerPatches.RegisterRecipeTypes();
+            var foreign = Protos.GetAll().Where(entry => entry.OwnerModGuid != MODGUID).Select(entry => entry.Proto).ToArray();
+            MegaAssemblerPatches.RegisterRecipeTypes(data.Access.Recipes().Except(foreign.OfType<RecipeProto>()));
             VegeProto capsule = LDB.veges.Select(9999);
             capsule.MiningItem = new[] { ProtoID.I铁块, ProtoID.I铜块, ProtoID.I铝块 };
             capsule.MiningCount = new[] { 100, 100, 100 };
@@ -180,7 +194,7 @@ namespace ProjectGenesis
             SetEffectEmitterProto();
             VFEffectEmitter.Init();
 
-            foreach (TechProto tech in LDB.techs.dataArray)
+            foreach (TechProto tech in data.Access.Techs().Except(foreign.OfType<TechProto>()))
             {
                 tech.PrerequisiteWhen(_ => false);
                 if (tech.PreTechsImplicit != null && tech.PreTechs != null)

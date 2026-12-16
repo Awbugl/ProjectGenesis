@@ -2,7 +2,6 @@
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Bootstrap;
-using HarmonyLib;
 using ProjectGenesis.Patches;
 using ProjectGenesis.Utils;
 using UnityEngine;
@@ -48,13 +47,15 @@ namespace ProjectGenesis.Compatibility
 
             BepinExVersionMatch = currentVersion == PreferBepinExVersion;
 
-            PreloaderInstalled = AccessTools.DeclaredField(typeof(GameDesc), nameof(GameDesc.isFastStartMode)) != null
-                && AccessTools.DeclaredField(typeof(PlanetData), nameof(PlanetData.birthResourcePoint4)) != null;
+            PreloaderInstalled = typeof(GameDesc).GetField(nameof(GameDesc.isFastStartMode))?.FieldType == typeof(bool)
+                && typeof(RecipeProto).GetField(nameof(RecipeProto.PowerFactor))?.FieldType == typeof(int)
+                && typeof(RecipeProto).GetField(nameof(RecipeProto.Overflow))?.FieldType == typeof(int)
+                && typeof(PlanetData).GetField(nameof(PlanetData.birthResourcePoint2))?.FieldType == typeof(Vector3)
+                && typeof(PlanetData).GetField(nameof(PlanetData.birthResourcePoint3))?.FieldType == typeof(Vector3)
+                && typeof(PlanetData).GetField(nameof(PlanetData.birthResourcePoint4))?.FieldType == typeof(Vector3);
 
-            new Harmony(MODGUID).Patch(AccessTools.Method(typeof(VFPreload), nameof(VFPreload.InvokeOnLoadWorkEnded)), null,
-                new HarmonyMethod(typeof(InstallationCheckPlugin), nameof(OnMainMenuOpen)) { priority = Priority.Last, });
-
-            AwakeCompatibilityPatchers();
+            DSPCore.Protos.DataPostLoad(MODGUID, _ => OnMainMenuOpen(), priority: int.MaxValue);
+            if (PreloaderInstalled) AwakeCompatibilityPatchers();
         }
 
         public static void AwakeCompatibilityPatchers()

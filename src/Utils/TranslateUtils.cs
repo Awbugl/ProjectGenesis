@@ -45,17 +45,6 @@ namespace ProjectGenesis.Utils
             foreach (StringProtoJson text in StringModProtoJsons.Values) mod.Text(ModTextKey(text.Name), text.ZHCN, text.ENUS);
         }
 
-        public static string TranslateFromJsonSpecial(this string s)
-        {
-            if (string.IsNullOrWhiteSpace(s)) return "";
-
-            if (!StringModProtoJsons.TryGetValue(s, out StringProtoJson stringProtoJson)
-             && !StringProtoJsons.TryGetValue(s, out stringProtoJson))
-                return s;
-
-            return IsSystemZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS;
-        }
-
         public static string TranslateFromJson(this string s)
         {
             if (string.IsNullOrWhiteSpace(s)) return "";
@@ -65,9 +54,14 @@ namespace ProjectGenesis.Utils
                 return s;
 
             string key = StringModProtoJsons.ContainsKey(s) ? ModTextKey(s) : s;
-            string translated = key.Translate();
-            if (translated != key) return translated;
-            return Localization.isZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS;
+            if (Localization.Loaded)
+            {
+                string translated = key.Translate();
+                if (translated != key) return translated;
+                return ModResources.Translate(key, fallback: Localization.isZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS);
+            }
+
+            return ModResources.Translate(key, IsSystemZHCN ? "2052" : "1033", IsSystemZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS);
         }
     }
 }
