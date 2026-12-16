@@ -27,24 +27,27 @@ namespace ProjectGenesis.Patches
         private static int[] CopySlots(PlanetFactory factory, int entityId)
         {
             if (!IsMegaAssembler(factory, entityId)) return null;
-            var data = new int[SlotBlockLength];
             SlotData[] slots = GetSlots(factory.planetId, entityId);
+            var data = new int[slots.Length * 2];
             for (int i = 0; i < slots.Length; i++)
             {
-                data[SlotOffset + i * SlotStride] = (int)slots[i].dir;
-                data[SlotOffset + i * SlotStride + 1] = slots[i].storageIdx;
+                data[i * 2] = (int)slots[i].dir;
+                data[i * 2 + 1] = slots[i].storageIdx;
             }
             return data;
         }
 
         private static void ApplySlots(PlanetFactory factory, int entityId, int[] data)
         {
-            if (data?.Length != SlotBlockLength || !IsMegaAssembler(factory, entityId)) return;
+            if (data == null || !IsMegaAssembler(factory, entityId)) return;
             SlotData[] slots = GetSlots(factory.planetId, entityId);
+            bool legacy = data.Length == SlotBlockLength;
+            if (legacy ? slots.Length > (SlotBlockLength - SlotOffset) / SlotStride : data.Length != slots.Length * 2) return;
             for (int i = 0; i < slots.Length; i++)
             {
-                slots[i].dir = (IODir)data[SlotOffset + i * SlotStride];
-                slots[i].storageIdx = data[SlotOffset + i * SlotStride + 1];
+                int offset = legacy ? SlotOffset + i * SlotStride : i * 2;
+                slots[i].dir = (IODir)data[offset];
+                slots[i].storageIdx = data[offset + 1];
             }
             MultiplayerPackets.SyncSlotsData(factory.planetId, entityId, slots);
         }
@@ -71,11 +74,15 @@ namespace ProjectGenesis.Patches
         [HarmonyPostfix, HarmonyBefore(DSPCorePlugin.PluginGuid)]
         private static void PasteLegacySlots(BuildingParameters __instance, bool __result, int objectId, PlanetFactory factory)
         {
-            if (__result && __instance.type == BuildingType.Assembler) ApplySlots(factory, objectId, __instance.parameters);
+            if (__result && __instance.type == BuildingType.Assembler && __instance.parameters?.Length == SlotBlockLength)
+                ApplySlots(factory, objectId, __instance.parameters);
         }
 
         [HarmonyPatch(typeof(BuildingParameters), nameof(BuildingParameters.ApplyPrebuildParametersToEntity))]
         [HarmonyPostfix, HarmonyBefore(DSPCorePlugin.PluginGuid)]
-        private static void ApplyLegacySlots(int entityId, int[] parameters, PlanetFactory factory) => ApplySlots(factory, entityId, parameters);
+        private static void ApplyLegacySlots(int entityId, int[] parameters, PlanetFactory factory)
+        {
+            if (parameters?.Length == SlotBlockLength) ApplySlots(factory, entityId, parameters);
+        }
     }
 }
