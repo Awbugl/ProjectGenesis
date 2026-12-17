@@ -7,7 +7,6 @@ namespace ProjectGenesis.Patches
     {
         internal static void Register(ModContext mod)
         {
-            mod.SetDisplayName("创世之书", "Genesis Book");
             mod.NewGameOptions.Toggle("fastStart", TranslateUtils.ModTextKey("快速开局"), TranslateUtils.ModTextKey("快速开局描述"));
             mod.OnNewGame(game =>
             {

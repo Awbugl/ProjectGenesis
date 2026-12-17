@@ -58,7 +58,8 @@
             <HintPath>lib\GalacticScale-publicized.dll</HintPath>
         </Reference>
         <Reference Include="Newtonsoft.Json">
-            <HintPath>lib\Newtonsoft.Json.dll</HintPath>
+            <HintPath>$(DSPAssemblyPath)Newtonsoft.Json.dll</HintPath>
+            <Private>false</Private>
         </Reference>
         <Reference Include="mscorlib">
             <HintPath>$(DSPAssemblyPath)mscorlib.dll</HintPath>
@@ -106,9 +107,7 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="src\**\*.cs"/>
-        <EmbeddedResource Include="assets\sprite\*.png" />
-        <EmbeddedResource Include="assets\texture\*.png" />
-        <EmbeddedResource Include="data\*.json"/>
+        <EmbeddedResource Include="data\*.json" Exclude="data\strings.json;data\strings_mod.json"/>
         <None Include="assets\*"/>
         <None Include="lib\*"/>
         <None Include="*.md"/>
@@ -125,13 +124,26 @@
         <MakeDir Directories="$(MSBuildProjectDirectory)\obj\$(Configuration)"/>
         <Exec Command="&quot;lib\BepInEx.AssemblyPublicizer.Cli.exe&quot; &quot;$(DSPAssemblyPath)Assembly-CSharp.dll&quot; --output &quot;$(GameAssemblyPath)&quot;"/>
     </Target>
+    <Target Name="CopyResourceAssembly" AfterTargets="Build">
+        <PropertyGroup>
+            <ResourceAssemblyPath>$(MSBuildProjectDirectory)\Resource\bin\$(Configuration)\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+            <ResourceAssemblyPath Condition="!Exists('$(ResourceAssemblyPath)') And Exists('$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll')">$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+        </PropertyGroup>
+        <Copy SourceFiles="$(ResourceAssemblyPath)" DestinationFiles="$(TargetDir)ProjectGenesis.Resource.dll" SkipUnchangedFiles="true" Condition="Exists('$(ResourceAssemblyPath)')"/>
+    </Target>
     <Target Name="AfterBuild" Condition="'$(DeployOnBuild)' == 'true'">
+        <PropertyGroup>
+            <ResourceAssemblyPath>$(MSBuildProjectDirectory)\Resource\bin\$(Configuration)\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+            <ResourceAssemblyPath Condition="!Exists('$(ResourceAssemblyPath)') And Exists('$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll')">$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+        </PropertyGroup>
         <MakeDir Directories="$(ReleasePath)"/>
         <MakeDir Directories="$(ReleasePath)plugins/"/>
         <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\$(TargetName).dll"/>
+        <Copy SourceFiles="$(ResourceAssemblyPath)" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\ProjectGenesis.Resource.dll" Condition="Exists('$(ResourceAssemblyPath)')"/>
         <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\genesis-models"/>
         <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models-lab" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\genesis-models-lab"/>
         <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(ReleasePath)plugins\$(TargetName).dll"/>
+        <Copy SourceFiles="$(ResourceAssemblyPath)" DestinationFiles="$(ReleasePath)plugins\ProjectGenesis.Resource.dll" Condition="Exists('$(ResourceAssemblyPath)')"/>
         <Copy SourceFiles="README.md" DestinationFiles="$(ReleasePath)README.md"/>
         <Copy SourceFiles="CHANGELOG.md" DestinationFiles="$(ReleasePath)CHANGELOG.md"/>
         <Copy SourceFiles="$(MSBuildProjectDirectory)\LICENSE" DestinationFiles="$(ReleasePath)LICENSE"/>
@@ -139,6 +151,5 @@
         <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\icon.png" DestinationFiles="$(ReleasePath)icon.png"/>
         <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models" DestinationFiles="$(ReleasePath)plugins\genesis-models"/>
         <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models-lab" DestinationFiles="$(ReleasePath)plugins\genesis-models-lab"/>
-        <Copy SourceFiles="$(MSBuildProjectDirectory)\lib\Newtonsoft.Json.dll" DestinationFiles="$(ReleasePath)plugins\Newtonsoft.Json.dll"/>
     </Target>
 </Project>

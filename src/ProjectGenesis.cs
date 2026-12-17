@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using DSPCore;
@@ -57,7 +58,12 @@ namespace ProjectGenesis
             ModPath = mod.RootPath;
             mod.ClaimExclusiveDomain(ExclusiveDomains.VanillaOverhaul,
                 "GenesisBook total overhaul of vanilla items, recipes, veins, planets, and tech tree");
-            RegisterStrings(mod);
+
+            Assembly resourceAssembly = mod.LoadResourceAssembly("ProjectGenesis.Resource.dll");
+            TextureHelper.ResourceAssembly = resourceAssembly;
+            mod.Localization.LoadEmbeddedByLanguage("ProjectGenesis.Resource.Locale.", resourceAssembly, defaultLanguage: "zh-CN");
+            mod.SetDisplayName("GenesisBook.ModTitle");
+
             if (!PreloaderInstalled)
             {
                 enabled = false;
@@ -71,7 +77,7 @@ namespace ProjectGenesis
             RegisterPlanetThemes(mod);
             Techs.OnNodeRefresh(UITechNodePatches.RefreshNode);
 
-            mod.MountResourceAssembly(mod.Assembly, "ProjectGenesis.assets.sprite.", "Assets/texpack/");
+            mod.MountResourceAssembly(resourceAssembly, "ProjectGenesis.Resource.Sprites.", "Assets/texpack/");
             mod.MountAssetBundle("genesis-models", "Assets/genesis-models/", "Assets/genesis-models");
             mod.MountAssetBundle("genesis-models-lab", "Assets/genesis-models-lab/", "Assets/genesis-models");
             SwapShaderPatches.AddSwapShaderMapping("VF Shaders/Forward/PBR Standard Vein Stone",
@@ -124,16 +130,16 @@ namespace ProjectGenesis
 
         private static void RegisterOptions(ModContext mod)
         {
-            OptionSection options = mod.OptionsSection("config", MODNAME).ForSettingsPage();
+            OptionSection options = mod.OptionsSection("config").ForSettingsPage();
             HideTechModeEntry = options.BindBool("HideTechMode", true, "HideTechModeAdditionalText".TranslateFromJson(),
-                new OptionUi(DisplayName: "HideTechMode".TranslateFromJson()));
+                new OptionUi(DisplayName: ModTextKey("HideTechMode")) { Tooltip = ModTextKey("HideTechModeAdditionalText") });
             ShowMessageBoxEntry = options.BindBool("ShowMessageBox", true, "ShowMessageBoxAdditionalText".TranslateFromJson(),
-                new OptionUi(DisplayName: "ShowMessageBox".TranslateFromJson()));
+                new OptionUi(DisplayName: ModTextKey("ShowMessageBox")) { Tooltip = ModTextKey("ShowMessageBoxAdditionalText") });
             ProductOverflowEntry = options.BindIntRange("ProductOverflow", 0, "ProductOverflowAdditionalText".TranslateFromJson(),
-                0, 2, new OptionUi(DisplayName: "ProductOverflow".TranslateFromJson()));
+                0, 2, new OptionUi(DisplayName: ModTextKey("ProductOverflow")) { Tooltip = ModTextKey("ProductOverflowAdditionalText") });
             ProductOverflowEntry.Changed += UpdateOverflowMasks;
             EmissionScaleEntry = options.BindFloat("EmissionScale", 1f, "EmissionScaleAdditionalText".TranslateFromJson(),
-                new OptionUi(DisplayName: "EmissionScale".TranslateFromJson()));
+                new OptionUi(DisplayName: ModTextKey("EmissionScale")) { Tooltip = ModTextKey("EmissionScaleAdditionalText") });
         }
 
         public void Export(BinaryWriter w)
