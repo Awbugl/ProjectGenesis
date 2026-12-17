@@ -53,7 +53,7 @@ namespace ProjectGenesis
         [JsonProperty("dependencies")]
         public string[] Dependencies { get; set; } =
         {
-            "DSPModding-DSPCore-0.1.0",
+            "DSPModding-DSPCore-0.2.0",
         };
 
         internal static ManifestObject DebugObject()
