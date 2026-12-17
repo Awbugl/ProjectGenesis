@@ -138,8 +138,8 @@ namespace ProjectGenesis.Patches
 
             const int coal = (int)EVeinType.Coal - 1;
             if (theme.GasItems.Contains(ProtoID.I氧))
-                theme.SetVeinDistribution((int)EVeinType.Coal, theme.VeinSpot[coal] + 1,
-                    theme.VeinCount[coal] * 1.1f, theme.VeinOpacity[coal]);
+                theme.SetVeinDistribution((int)EVeinType.Coal, At(theme.VeinSpot, coal) + 1,
+                    At(theme.VeinCount, coal) * 1.1f, At(theme.VeinOpacity, coal));
             else
                 theme.SetVeinDistribution((int)EVeinType.Coal, 0, 0f, 0f);
 

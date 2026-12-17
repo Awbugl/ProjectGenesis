@@ -10,12 +10,13 @@ namespace ProjectGenesis.Utils
     {
         private static readonly Dictionary<RecipeProto, int> OverflowMasks = new Dictionary<RecipeProto, int>();
 
-        internal static void UpdateOverflowMasks(int mode)
+        internal static void UpdateOverflowMasks(string mode)
         {
             if (OverflowMasks.Count == 0) return;
+            bool disableAll = string.Equals(mode, "2", System.StringComparison.Ordinal);
             // 旧版“全开”仍按配方逐项判断可丢弃的产物，不能把主产物也设为可丢弃。
             foreach (var pair in OverflowMasks)
-                pair.Key.SetOverflowMask(mode == 2 ? RecipeOverflowMasks.None : pair.Value);
+                pair.Key.SetOverflowMask(disableAll ? RecipeOverflowMasks.None : pair.Value);
 
             // DSPCore 的公开 setter 仅修改声明，设置页应用时还需刷新按 ID 查询的运行时表。
             var runtime = typeof(RecipeProjectionExtensions).Assembly.GetType("DSPCore.RecipeProjectionRuntime", true);
@@ -53,7 +54,8 @@ namespace ProjectGenesis.Utils
                 RecipeProto recipe = existing != null ? json.ToProto(existing) : data.RegisterRecipe(json.ToProto());
                 if (json.Overflow == RecipeOverflowMasks.None) continue;
                 OverflowMasks.Add(recipe, json.Overflow);
-                if (ProjectGenesis.ProductOverflowEntry.Value == 2) recipe.SetOverflowMask(RecipeOverflowMasks.None);
+                if (string.Equals(ProjectGenesis.ProductOverflowEntry.Value, "2", System.StringComparison.Ordinal))
+                    recipe.SetOverflowMask(RecipeOverflowMasks.None);
             }
 
             foreach (TutorialProtoJson json in GetJsonContent<TutorialProtoJson>("tutorials"))

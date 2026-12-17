@@ -37,7 +37,7 @@ namespace ProjectGenesis
         internal static int[] TableID;
         internal static string ModPath;
         internal static OptionEntry<bool> HideTechModeEntry, ShowMessageBoxEntry;
-        internal static OptionEntry<int> ProductOverflowEntry;
+        internal static OptionEntry<string> ProductOverflowEntry;
         internal static OptionEntry<float> EmissionScaleEntry;
 
         private IDisposable[] recipeMatchers = Array.Empty<IDisposable>();
@@ -130,16 +130,26 @@ namespace ProjectGenesis
 
         private static void RegisterOptions(ModContext mod)
         {
-            OptionSection options = mod.OptionsSection("config").ForSettingsPage();
-            HideTechModeEntry = options.BindBool("HideTechMode", true, "HideTechModeAdditionalText".TranslateFromJson(),
+            OptionSection config = mod.OptionsSection("config");
+            OptionSection settingsPage = config.ForSettingsPage();
+            HideTechModeEntry = settingsPage.BindBool("HideTechMode", true,
+                "Enable Tech Exploration Mode, which will hide locked techs in tech tree.\n启用科技探索模式，启用后将隐藏未解锁的科技",
                 new OptionUi(DisplayName: ModTextKey("HideTechMode")) { Tooltip = ModTextKey("HideTechModeAdditionalText") });
-            ShowMessageBoxEntry = options.BindBool("ShowMessageBox", true, "ShowMessageBoxAdditionalText".TranslateFromJson(),
+            ShowMessageBoxEntry = settingsPage.BindBool("ShowMessageBox", true,
+                "Show message when GenesisBook is loaded.\n首次加载时的提示信息",
                 new OptionUi(DisplayName: ModTextKey("ShowMessageBox")) { Tooltip = ModTextKey("ShowMessageBoxAdditionalText") });
-            ProductOverflowEntry = options.BindIntRange("ProductOverflow", 0, "ProductOverflowAdditionalText".TranslateFromJson(),
-                0, 2, new OptionUi(DisplayName: ModTextKey("ProductOverflow")) { Tooltip = ModTextKey("ProductOverflowAdditionalText") });
+            ProductOverflowEntry = settingsPage.BindChoice("ProductOverflow", "0",
+                new[]
+                {
+                    new OptionChoice("0", ModTextKey("默认设置")),
+                    new OptionChoice("1", ModTextKey("启用全部")),
+                    new OptionChoice("2", ModTextKey("禁用全部")),
+                },
+                "Changing the condition for stopping production of some recipes from single product pile up to all product pile up.\n将部分配方停止生产的条件由单产物堆积改为所有产物均堆积",
+                new OptionUi(DisplayName: ModTextKey("ProductOverflow")) { Tooltip = ModTextKey("ProductOverflowAdditionalText") });
             ProductOverflowEntry.Changed += UpdateOverflowMasks;
-            EmissionScaleEntry = options.BindFloat("EmissionScale", 1f, "EmissionScaleAdditionalText".TranslateFromJson(),
-                new OptionUi(DisplayName: ModTextKey("EmissionScale")) { Tooltip = ModTextKey("EmissionScaleAdditionalText") });
+            EmissionScaleEntry = config.BindFloat("EmissionScale", 1f,
+                "Multiplier of emission injected into planet atmosphere pool when burning fuel (0 to disable).\n排污倍率：燃料燃烧注入大气池的排放物倍率（0 为关闭排污）");
         }
 
         public void Export(BinaryWriter w)
