@@ -394,6 +394,8 @@ FodyWeavers.xsd
 *.sln.iml
 .idea/
 
+.codex/
+
 # publicized DSP assembly
 lib/Assembly-CSharp-publicized.dll
 lib/GalacticScale-publicized.dll

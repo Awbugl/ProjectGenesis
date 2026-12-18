@@ -1,7 +1,7 @@
 # Contributing to ProjectGenesis | 贡献指南
 
 ## 许可 | License
-- 代码与游戏数据（src/、data/、packer/、preloader/、devtools/）的贡献：默认视为同意按 **GPL-3.0-only** 授权（根目录 LICENSE）。
+- 代码与游戏数据（src/、data/、packer/、devtools/）的贡献：默认视为同意按 **GPL-3.0-only** 授权（根目录 LICENSE）。
 - 美术资产（assets/）的贡献：默认视为同意按 **assets/LICENSE.assets** 的条款执行——本项目资产保留所有权利；涉及《戴森球计划》官方素材或其衍生的部分版权归官方（Gamera Games / 柚子猫工作室）；第三方素材权利归其原始作者。
 - 如不希望按以上条款授权，请勿提交对应内容。
 

@@ -43,18 +43,11 @@ or open an issue via [GitHub](https://github.com/Awbugl/ProjectGenesis).
 
 ### 手动安装
 
-请依次手动下载以下前置MOD，并按照其安装步骤操作：
+先安装 [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) 和 `DSPModding-DSPCore`，再解压创世之书。单人游戏只需这两个前置。使用 Nebula 联机时，房主和客户端都要安装 DSPCore 的 Nebula 适配器和相同版本的创世之书。
 
-+ [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/)
-+ [LDBTool](https://dsp.thunderstore.io/package/xiaoye97/LDBTool/)
-+ [DSPModSave](https://dsp.thunderstore.io/package/CommonAPI/DSPModSave/)
-+ [CommonAPI](https://dsp.thunderstore.io/package/CommonAPI/CommonAPI/)
-+ [NebulaMultiplayerModApi](https://dsp.thunderstore.io/package/nebula/NebulaMultiplayerModApi/)
+载入旧版创世存档时，请保留同名的 `.moddsv` 文件。DSPCore 会在缺少创世存档数据时从中读取。
 
-在安装完成前置MOD后，下载本MOD、解压后，进行以下操作：
-
-将 `patchers` 文件夹中的所有文件移动到 `Dyson Sphere Program/BepInEx/patchers/GenesisBook/` (
-可能需要手动创建`GenesisBook`文件夹)<br/>
+请保留 DSPCore 自带的预加载器。手动升级时，移除旧版创世之书的 `BepInEx/patchers/GenesisBook/ProjectGenesis.Preloader.dll`。
 将 `plugins` 文件夹中的所有文件移动到 `Dyson Sphere Program/BepInEx/plugins/GenesisBook/` (可能需要手动创建`GenesisBook`
 文件夹)<br/>
 
@@ -109,16 +102,11 @@ If you can see the new **GenesisBook** logo, then the mod is installed successfu
 
 ### Install manually
 
-Install BepInEx from [here](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/)<br/>
-Install LDBTool from [here](https://dsp.thunderstore.io/package/xiaoye97/LDBTool/)<br/>
-Install DSPModSave from [here](https://dsp.thunderstore.io/package/CommonAPI/DSPModSave/)<br/>
-Install CommonAPI from [here](https://dsp.thunderstore.io/package/CommonAPI/CommonAPI/)<br/>
-Install NebulaMultiplayerModApi from [here](https://dsp.thunderstore.io/package/nebula/NebulaMultiplayerModApi/)<br/>
+Install [BepInEx](https://dsp.thunderstore.io/package/xiaoye97/BepInEx/) and `DSPModding-DSPCore`, then download GenesisBook. For Nebula multiplayer, the host and clients also need the DSPCore Nebula adapter and matching versions of GenesisBook.
 
-Then download this mod manully and:
+Keep the matching `.moddsv` file when loading an older GenesisBook save. DSPCore reads it if the save has no GenesisBook data block.
 
-Unzip folder `patchers` into `Dyson Sphere Program/BepInEx/patchers/GenesisBook/` (Create folder
-named `GenesisBook`)<br/>
+Keep the preloader included with DSPCore. When upgrading manually, remove the old `BepInEx/patchers/GenesisBook/ProjectGenesis.Preloader.dll`.
 Unzip folder `plugins` into `Dyson Sphere Program/BepInEx/plugins/GenesisBook/`. (Create folder
 named `GenesisBook`)<br/>
 

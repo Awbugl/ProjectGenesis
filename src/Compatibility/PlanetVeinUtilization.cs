@@ -5,7 +5,7 @@ using System.Reflection.Emit;
 using BepInEx;
 using BepInEx.Bootstrap;
 using HarmonyLib;
-using ProjectGenesis.Patches;
+using DSPCore;
 
 // ReSharper disable InconsistentNaming
 
@@ -31,10 +31,15 @@ namespace ProjectGenesis.Compatibility
             HarmonyPatch.Patch(AccessTools.Method(type, "UIStarDetail_RefreshDynamicProperties_Postfix"), null, null,
                 new HarmonyMethod(typeof(PlanetVeinUtilization), nameof(RefreshDynamicProperties_Postfix_Transpiler)));
 
+            DSPCore.Protos.DataPostLoad(InstallationCheckPlugin.MODGUID, _ => ResizeCounters(type, veinTypeInfoType));
+        }
+
+        private static void ResizeCounters(Type type, Type veinTypeInfoType)
+        {
             ref Array local1 = ref AccessTools.StaticFieldRefAccess<Array>(type, "planetVeinCount");
             ref Array local2 = ref AccessTools.StaticFieldRefAccess<Array>(type, "starVeinCount");
 
-            sbyte veinTypeCount = AddVeinPatches.VeinTypeCount;
+            int veinTypeCount = Veins.GetActiveVeinTypeCount();
 
             local1 = Array.CreateInstance(veinTypeInfoType, veinTypeCount);
 
@@ -51,7 +56,7 @@ namespace ProjectGenesis.Compatibility
 
             matcher.MatchForward(true, new CodeMatch(OpCodes.Ldloc_S), new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)15));
 
-            matcher.SetOperandAndAdvance(AddVeinPatches.VeinTypeCount);
+            matcher.SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(Veins), nameof(Veins.GetActiveVeinTypeCount)));
 
             return matcher.InstructionEnumeration();
         }

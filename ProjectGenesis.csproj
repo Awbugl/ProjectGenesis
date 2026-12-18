@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" InitialTargets="PublicizeAssembly">
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')"/>
     <Import Project="DefaultPath.props"/>
     <PropertyGroup>
@@ -14,8 +14,14 @@
         <FileAlignment>512</FileAlignment>
         <Deterministic>true</Deterministic>
         <TargetFrameworkProfile/>
-        <LangVersion>7.3</LangVersion>
-        <RuntimeIdentifiers>win</RuntimeIdentifiers>
+        <LangVersion>9.0</LangVersion>
+        <PlatformTarget>x64</PlatformTarget>
+        <DSPCoreDir Condition="'$(DSPCoreDir)' == '' And Exists('..\DSPCore\DSPCore\bin\$(Configuration)\DSPCore.dll')">..\DSPCore\DSPCore\bin\$(Configuration)</DSPCoreDir>
+        <DSPCoreDir Condition="'$(DSPCoreDir)' == '' And Exists('..\DSPCore\DSPCore\bin\Debug\DSPCore.dll')">..\DSPCore\DSPCore\bin\Debug</DSPCoreDir>
+        <DSPCoreDir Condition="'$(DSPCoreDir)' == '' And Exists('$(BepinExPath)plugins\DSPModding-DSPCore\DSPCore.dll')">$(BepinExPath)plugins\DSPModding-DSPCore</DSPCoreDir>
+        <DSPCoreDir Condition="'$(DSPCoreDir)' == ''">$(BepinExPath)plugins\DSPCore</DSPCoreDir>
+        <GameAssemblyPath Condition="'$(GameAssemblyPath)' == ''">$(MSBuildProjectDirectory)\obj\$(Configuration)\Assembly-CSharp-publicized.dll</GameAssemblyPath>
+        <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     </PropertyGroup>
     <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
         <DebugSymbols>true</DebugSymbols>
@@ -41,14 +47,19 @@
     <ItemGroup>
         <Reference Include="System"/>
         <Reference Include="System.Core"/>
+        <Reference Include="DSPCore">
+            <HintPath>$(DSPCoreDir)\DSPCore.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
         <Reference Include="Assembly-CSharp">
-            <HintPath>lib\Assembly-CSharp-publicized.dll</HintPath>
+            <HintPath>$(GameAssemblyPath)</HintPath>
         </Reference>
         <Reference Include="GalacticScale">
             <HintPath>lib\GalacticScale-publicized.dll</HintPath>
         </Reference>
         <Reference Include="Newtonsoft.Json">
-            <HintPath>lib\Newtonsoft.Json.dll</HintPath>
+            <HintPath>$(DSPAssemblyPath)Newtonsoft.Json.dll</HintPath>
+            <Private>false</Private>
         </Reference>
         <Reference Include="mscorlib">
             <HintPath>$(DSPAssemblyPath)mscorlib.dll</HintPath>
@@ -92,16 +103,11 @@
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="BepInEx.Core" Version="5.4.17"/>
-        <PackageReference Include="DysonSphereProgram.Modding.CommonAPI" Version="1.6.5"/>
-        <PackageReference Include="DysonSphereProgram.Modding.DSPModSave" Version="1.2.0"/>
-        <PackageReference Include="DysonSphereProgram.Modding.LDBTool" Version="3.0.0"/>
-        <PackageReference Include="DysonSphereProgram.Modding.NebulaMultiplayerModApi" Version="2.1.0" />
+        <PackageReference Include="Mono.Cecil" Version="0.11.5" PrivateAssets="all" IncludeAssets="compile"/>
     </ItemGroup>
     <ItemGroup>
         <Compile Include="src\**\*.cs"/>
-        <EmbeddedResource Include="assets\sprite\*.png" />
-        <EmbeddedResource Include="assets\texture\*.png" />
-        <EmbeddedResource Include="data\*.json"/>
+        <EmbeddedResource Include="data\*.json" Exclude="data\strings.json;data\strings_mod.json"/>
         <None Include="assets\*"/>
         <None Include="lib\*"/>
         <None Include="*.md"/>
@@ -111,26 +117,39 @@
         <Content Include=".gitignore" />
     </ItemGroup>
     <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
-    <PropertyGroup>
-        <DumpedAssembliesPath>$(BepinExPath)DumpedAssemblies\DSPGAME\Assembly-CSharp.dll</DumpedAssembliesPath>
-    </PropertyGroup>
-    <Target Name="PublicizeAssembly" Condition="Exists($(DumpedAssembliesPath))">
-        <Exec Command="&#034;$(SolutionDir)lib\BepInEx.AssemblyPublicizer.Cli.exe&#034; &#034;$(DumpedAssembliesPath)&#034; --output &#034;$(SolutionDir)lib\Assembly-CSharp-publicized.dll&#034;"/>
+    <Target Name="PublicizeAssembly" BeforeTargets="ResolveAssemblyReferences"
+            Condition="'$(GameAssemblyPath)' == '$(MSBuildProjectDirectory)\obj\$(Configuration)\Assembly-CSharp-publicized.dll'"
+            Inputs="$(DSPAssemblyPath)Assembly-CSharp.dll;lib\BepInEx.AssemblyPublicizer.Cli.exe;$(MSBuildProjectFullPath)"
+            Outputs="$(GameAssemblyPath)">
+        <MakeDir Directories="$(MSBuildProjectDirectory)\obj\$(Configuration)"/>
+        <Exec Command="&quot;lib\BepInEx.AssemblyPublicizer.Cli.exe&quot; &quot;$(DSPAssemblyPath)Assembly-CSharp.dll&quot; --output &quot;$(GameAssemblyPath)&quot;"/>
     </Target>
-    <Target Name="AfterBuild">
+    <Target Name="CopyResourceAssembly" AfterTargets="Build">
+        <PropertyGroup>
+            <ResourceAssemblyPath>$(MSBuildProjectDirectory)\Resource\bin\$(Configuration)\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+            <ResourceAssemblyPath Condition="!Exists('$(ResourceAssemblyPath)') And Exists('$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll')">$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+        </PropertyGroup>
+        <Copy SourceFiles="$(ResourceAssemblyPath)" DestinationFiles="$(TargetDir)ProjectGenesis.Resource.dll" SkipUnchangedFiles="true" Condition="Exists('$(ResourceAssemblyPath)')"/>
+    </Target>
+    <Target Name="AfterBuild" Condition="'$(DeployOnBuild)' == 'true'">
+        <PropertyGroup>
+            <ResourceAssemblyPath>$(MSBuildProjectDirectory)\Resource\bin\$(Configuration)\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+            <ResourceAssemblyPath Condition="!Exists('$(ResourceAssemblyPath)') And Exists('$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll')">$(MSBuildProjectDirectory)\Resource\bin\Release\ProjectGenesis.Resource.dll</ResourceAssemblyPath>
+        </PropertyGroup>
         <MakeDir Directories="$(ReleasePath)"/>
         <MakeDir Directories="$(ReleasePath)plugins/"/>
         <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\$(TargetName).dll"/>
-        <Copy SourceFiles="$(SolutionDir)assets\genesis-models" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\genesis-models"/>
-        <Copy SourceFiles="$(SolutionDir)assets\genesis-models-lab" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\genesis-models-lab"/>
+        <Copy SourceFiles="$(ResourceAssemblyPath)" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\ProjectGenesis.Resource.dll" Condition="Exists('$(ResourceAssemblyPath)')"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\genesis-models"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models-lab" DestinationFiles="$(BepinExPath)plugins\$(DebugModDir)\genesis-models-lab"/>
         <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(ReleasePath)plugins\$(TargetName).dll"/>
+        <Copy SourceFiles="$(ResourceAssemblyPath)" DestinationFiles="$(ReleasePath)plugins\ProjectGenesis.Resource.dll" Condition="Exists('$(ResourceAssemblyPath)')"/>
         <Copy SourceFiles="README.md" DestinationFiles="$(ReleasePath)README.md"/>
         <Copy SourceFiles="CHANGELOG.md" DestinationFiles="$(ReleasePath)CHANGELOG.md"/>
-        <Copy SourceFiles="$(SolutionDir)LICENSE" DestinationFiles="$(ReleasePath)LICENSE"/>
-        <Copy SourceFiles="$(SolutionDir)THIRD-PARTY-NOTICES.md" DestinationFiles="$(ReleasePath)THIRD-PARTY-NOTICES.md"/>
-        <Copy SourceFiles="$(SolutionDir)assets\icon.png" DestinationFiles="$(ReleasePath)icon.png"/>
-        <Copy SourceFiles="$(SolutionDir)assets\genesis-models" DestinationFiles="$(ReleasePath)plugins\genesis-models"/>
-        <Copy SourceFiles="$(SolutionDir)assets\genesis-models-lab" DestinationFiles="$(ReleasePath)plugins\genesis-models-lab"/>
-        <Copy SourceFiles="$(SolutionDir)lib\Newtonsoft.Json.dll" DestinationFiles="$(ReleasePath)plugins\Newtonsoft.Json.dll"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\LICENSE" DestinationFiles="$(ReleasePath)LICENSE"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\THIRD-PARTY-NOTICES.md" DestinationFiles="$(ReleasePath)THIRD-PARTY-NOTICES.md"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\icon.png" DestinationFiles="$(ReleasePath)icon.png"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models" DestinationFiles="$(ReleasePath)plugins\genesis-models"/>
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\assets\genesis-models-lab" DestinationFiles="$(ReleasePath)plugins\genesis-models-lab"/>
     </Target>
 </Project>

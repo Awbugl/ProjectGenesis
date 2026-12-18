@@ -1,405 +1,128 @@
-﻿using System.Collections.Generic;
 using System.IO;
-using NebulaAPI;
-using NebulaAPI.Interfaces;
-using NebulaAPI.Networking;
-using NebulaAPI.Packets;
+using DSPCore;
 using ProjectGenesis.Patches;
-
-// ReSharper disable MemberCanBeInternal
-// ReSharper disable MemberCanBePrivate.Global
-// ReSharper disable ClassNeverInstantiated.Global
+using static ProjectGenesis.ProjectGenesis;
 
 namespace ProjectGenesis.Utils
 {
-    public class SyncSlotsData
+    internal static class MultiplayerPackets
     {
-        public SyncSlotsData() {}
+        private const string Slots = MODGUID + "/slots";
+        private const string Slot = MODGUID + "/slot";
+        private const string Focus = MODGUID + "/planet-focus";
+        private const string NewStorage = MODGUID + "/storage/new";
+        private const string RemoveStorage = MODGUID + "/storage/remove";
+        private const string StorageOrbit = MODGUID + "/storage/orbit";
+        private const string PowerNode = MODGUID + "/power/node";
+        private const string RemovePower = MODGUID + "/power/remove";
+        private const int SlotCount = 12;
 
-        public SyncSlotsData(int planetId, int entityId, SlotData[] data)
+        internal static void Register(ModContext mod)
         {
-            PlanetId = planetId;
-            EntityId = entityId;
-
-            using (IWriterProvider p = NebulaModAPI.GetBinaryWriter())
+            mod.RegisterStateChange(Slots, r =>
             {
-                BinaryWriter w = p.BinaryWriter;
-
-                w.Write(data.Length);
-
-                for (var i = 0; i < data.Length; i++)
-                {
-                    w.Write((int)data[i].dir);
-                    w.Write(data[i].beltId);
-                    w.Write(data[i].storageIdx);
-                    w.Write(data[i].counter);
-                }
-
-                SlotsData = p.CloseAndGetBytes();
-            }
-        }
-
-        public int PlanetId { get; set; }
-        public int EntityId { get; set; }
-        public byte[] SlotsData { get; set; }
-
-        internal static void Sync(int planetId, int entityId, SlotData[] slotsData)
-        {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncSlotsData(planetId, entityId, slotsData));
-        }
-
-        internal static void OnReceive(int planetId, int entityId, byte[] data)
-        {
-            SlotData[] slotsData;
-
-            using (IReaderProvider p = NebulaModAPI.GetBinaryReader(data))
-            using (BinaryReader r = p.BinaryReader)
+                int planet = r.ReadInt32();
+                int entity = r.ReadInt32();
+                var slots = new SlotData[SlotCount];
+                for (int i = 0; i < slots.Length; i++) slots[i] = ReadSlot(r);
+                MegaAssemblerPatches.SyncSlots((planet, entity), slots);
+            });
+            mod.RegisterStateChange(Slot, r =>
             {
-                int length = r.ReadInt32();
-                slotsData = new SlotData[length];
-
-                for (var i = 0; i < length; i++)
-                {
-                    slotsData[i] = new SlotData
-                    {
-                        dir = (IODir)r.ReadInt32(),
-                        beltId = r.ReadInt32(),
-                        storageIdx = r.ReadInt32(),
-                        counter = r.ReadInt32(),
-                    };
-                }
-
-                p.BinaryReader.Close();
-            }
-
-            MegaAssemblerPatches.SyncSlots((planetId, entityId), slotsData);
-        }
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncSlotsDataProcessor : BasePacketProcessor<SyncSlotsData>
-    {
-        public override void ProcessPacket(SyncSlotsData packet, INebulaConnection conn) =>
-            SyncSlotsData.OnReceive(packet.PlanetId, packet.EntityId, packet.SlotsData);
-    }
-
-    public class SyncSlotData
-    {
-        public SyncSlotData() {}
-
-        public SyncSlotData(int planetId, int slotId, int entityId, SlotData data)
-        {
-            PlanetId = planetId;
-            SlotId = slotId;
-            EntityId = entityId;
-
-            using (IWriterProvider p = NebulaModAPI.GetBinaryWriter())
+                int planet = r.ReadInt32();
+                int entity = r.ReadInt32();
+                int index = r.ReadInt32();
+                if ((uint)index >= SlotCount) throw new InvalidDataException("Invalid assembler slot.");
+                MegaAssemblerPatches.SyncSlot((planet, entity), index, ReadSlot(r));
+            });
+            mod.RegisterStateChange(Focus, r =>
             {
-                BinaryWriter w = p.BinaryWriter;
-
-                w.Write((int)data.dir);
-                w.Write(data.beltId);
-                w.Write(data.storageIdx);
-                w.Write(data.counter);
-
-                SlotData = p.CloseAndGetBytes();
-            }
+                int planet = r.ReadInt32();
+                int index = r.ReadInt32();
+                int focus = r.ReadInt32();
+                if ((uint)index >= PlanetFocusPatches.FocusMaxCount || (focus != 0 && !PlanetFocusPatches.FocusIds.ContainsKey(focus)))
+                    throw new InvalidDataException("Invalid planet focus.");
+                PlanetFocusPatches.SyncPlanetFocus(planet, index, focus);
+            });
+            mod.RegisterStateChange(NewStorage, r => QuantumStoragePatches.SyncNewQuantumStorage(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(RemoveStorage, r => QuantumStoragePatches.SyncRemoveQuantumStorage(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(StorageOrbit, r => QuantumStoragePatches.SyncQuantumStorageOrbitChange(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(PowerNode, r => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyNodeId(r.ReadInt32(), r.ReadInt32()));
+            mod.RegisterStateChange(RemovePower, r => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyRemoved(r.ReadInt32()));
+            mod.RegisterPlanetData(mod.Guid + "/planet", ExportPlanetData, ImportPlanetData, autoSyncOnPlanetLoad: true);
         }
 
-        public int PlanetId { get; set; }
-        public int SlotId { get; set; }
-        public int EntityId { get; set; }
-
-        public byte[] SlotData { get; set; }
-
-        internal static void Sync(int planetId, int slotId, int entityId, SlotData slotData)
+        private static SlotData ReadSlot(BinaryReader r) => new SlotData
         {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncSlotData(planetId, slotId, entityId, slotData));
-        }
+            dir = (IODir)r.ReadInt32(),
+            beltId = r.ReadInt32(),
+            storageIdx = r.ReadInt32(),
+            counter = r.ReadInt32(),
+        };
 
-        internal static void OnReceive(int planetId, int slotId, int entityId, byte[] data)
+        private static void WriteSlot(BinaryWriter w, SlotData slot)
         {
-            SlotData slotData;
-
-            using (IReaderProvider p = NebulaModAPI.GetBinaryReader(data))
-            using (BinaryReader r = p.BinaryReader)
-            {
-                slotData = new SlotData
-                {
-                    dir = (IODir)r.ReadInt32(),
-                    beltId = r.ReadInt32(),
-                    storageIdx = r.ReadInt32(),
-                    counter = r.ReadInt32(),
-                };
-
-
-                p.BinaryReader.Close();
-            }
-
-            MegaAssemblerPatches.SyncSlot((planetId, entityId), slotId, slotData);
+            w.Write((int)slot.dir);
+            w.Write(slot.beltId);
+            w.Write(slot.storageIdx);
+            w.Write(slot.counter);
         }
-    }
 
-    [RegisterPacketProcessor]
-    public class SyncSlotDataProcessor : BasePacketProcessor<SyncSlotData>
-    {
-        public override void ProcessPacket(SyncSlotData packet, INebulaConnection conn) =>
-            SyncSlotData.OnReceive(packet.PlanetId, packet.SlotId, packet.EntityId, packet.SlotData);
-    }
-
-    public class SyncPlanetFocusData
-    {
-        public SyncPlanetFocusData() {}
-
-        public SyncPlanetFocusData(int planetId, int index, int focusId)
+        internal static void SyncSlotsData(int planet, int entity, SlotData[] slots) => Multiplayer.SendStateChange(Slots, w =>
         {
-            PlanetId = planetId;
-            Index = index;
-            FocusId = focusId;
-        }
+            w.Write(planet);
+            w.Write(entity);
+            foreach (SlotData slot in slots) WriteSlot(w, slot);
+        });
 
-        public int PlanetId { get; set; }
-        public int Index { get; set; }
-        public int FocusId { get; set; }
-
-        internal static void Sync(int planetId, int index, int focusId)
+        internal static void SyncSlotData(int planet, int index, int entity, SlotData slot) => Multiplayer.SendStateChange(Slot, w =>
         {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncPlanetFocusData(planetId, index, focusId));
-        }
+            w.Write(planet);
+            w.Write(entity);
+            w.Write(index);
+            WriteSlot(w, slot);
+        });
 
-        internal static void OnReceive(int planetId, int index, int focusId) =>
-            PlanetFocusPatches.SyncPlanetFocus(planetId, index, focusId);
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncPlanetFocusDataProcessor : BasePacketProcessor<SyncPlanetFocusData>
-    {
-        public override void ProcessPacket(SyncPlanetFocusData packet, INebulaConnection conn) =>
-            SyncPlanetFocusData.OnReceive(packet.PlanetId, packet.Index, packet.FocusId);
-    }
-
-    public class SyncNewQuantumStorageData
-    {
-        public SyncNewQuantumStorageData() {}
-
-        public SyncNewQuantumStorageData(int planetId, int storageId, int orbitId)
+        internal static void SyncPlanetFocusData(int planet, int index, int focus) => Multiplayer.SendStateChange(Focus, w =>
         {
-            PlanetId = planetId;
-            StorageId = storageId;
-            OrbitId = orbitId;
-        }
+            w.Write(planet);
+            w.Write(index);
+            w.Write(focus);
+        });
 
-        public int PlanetId { get; set; }
-        public int StorageId { get; set; }
-        public int OrbitId { get; set; }
+        internal static void SyncNewQuantumStorageData(int planet, int storage, int orbit) => SendStorage(NewStorage, planet, storage, orbit);
+        internal static void SyncRemoveQuantumStorageData(int planet, int storage, int orbit) => SendStorage(RemoveStorage, planet, storage, orbit);
+        internal static void SyncQuantumStorageOrbitChangeData(int planet, int storage, int orbit) => SendStorage(StorageOrbit, planet, storage, orbit);
 
-        internal static void Sync(int planetId, int storageId, int orbitId)
+        private static void SendStorage(string id, int planet, int storage, int orbit) => Multiplayer.SendStateChange(id, w =>
         {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncNewQuantumStorageData(planetId, storageId, orbitId));
-        }
+            w.Write(planet);
+            w.Write(storage);
+            w.Write(orbit);
+        });
 
-        internal static void OnReceive(int planetId, int storageId, int orbitId) =>
-            QuantumStoragePatches.SyncNewQuantumStorage(planetId, storageId, orbitId);
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncNewQuantumStorageDataProcessor : BasePacketProcessor<SyncNewQuantumStorageData>
-    {
-        public override void ProcessPacket(SyncNewQuantumStorageData packet, INebulaConnection conn) =>
-            SyncNewQuantumStorageData.OnReceive(packet.PlanetId, packet.StorageId, packet.OrbitId);
-    }
-
-    public class SyncRemoveQuantumStorageData
-    {
-        public SyncRemoveQuantumStorageData() {}
-
-        public SyncRemoveQuantumStorageData(int planetId, int storageId, int orbitId)
+        internal static void SyncGlobalPowerSupplyNodeIdData(int planet, int node) => Multiplayer.SendStateChange(PowerNode, w =>
         {
-            PlanetId = planetId;
-            StorageId = storageId;
-            OrbitId = orbitId;
-        }
+            w.Write(planet);
+            w.Write(node);
+        });
 
-        public int PlanetId { get; set; }
-        public int StorageId { get; set; }
-        public int OrbitId { get; set; }
+        internal static void SyncGlobalPowerSupplyRemoveData(int planet) => Multiplayer.SendStateChange(RemovePower, w => w.Write(planet));
 
-        internal static void Sync(int planetId, int storageId, int orbitId)
+        private static byte[] ExportPlanetData(int planet) => Multiplayer.Write(w =>
         {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncRemoveQuantumStorageData(planetId, storageId, orbitId));
-        }
+            MegaAssemblerPatches.ExportPlanetData(planet, w);
+            PlanetFocusPatches.ExportPlanetFocus(planet, w);
+            QuantumStoragePatches.ExportPlanetQuantumStorage(planet, w);
+            PlanetAtmospherePatches.ExportPlanetData(planet, w);
+        });
 
-        internal static void OnReceive(int planetId, int storageId, int orbitId) =>
-            QuantumStoragePatches.SyncRemoveQuantumStorage(planetId, storageId, orbitId);
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncRemoveQuantumStorageDataProcessor : BasePacketProcessor<SyncRemoveQuantumStorageData>
-    {
-        public override void ProcessPacket(SyncRemoveQuantumStorageData packet, INebulaConnection conn) =>
-            SyncRemoveQuantumStorageData.OnReceive(packet.PlanetId, packet.StorageId, packet.OrbitId);
-    }
-
-    public class SyncQuantumStorageOrbitChangeData
-    {
-        public SyncQuantumStorageOrbitChangeData() {}
-
-        public SyncQuantumStorageOrbitChangeData(int planetId, int storageId, int orbitId)
+        private static void ImportPlanetData(int planet, byte[] payload) => Multiplayer.Read(payload, r =>
         {
-            PlanetId = planetId;
-            StorageId = storageId;
-            OrbitId = orbitId;
-        }
-
-        public int PlanetId { get; set; }
-        public int StorageId { get; set; }
-        public int OrbitId { get; set; }
-
-        internal static void Sync(int planetId, int storageId, int orbitId)
-        {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncQuantumStorageOrbitChangeData(planetId, storageId, orbitId));
-        }
-
-        internal static void OnReceive(int planetId, int storageId, int orbitId) =>
-            QuantumStoragePatches.SyncQuantumStorageOrbitChange(planetId, storageId, orbitId);
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncQuantumStorageOrbitChangeDataProcessor : BasePacketProcessor<SyncQuantumStorageOrbitChangeData>
-    {
-        public override void ProcessPacket(SyncQuantumStorageOrbitChangeData packet, INebulaConnection conn) =>
-            SyncQuantumStorageOrbitChangeData.OnReceive(packet.PlanetId, packet.StorageId, packet.OrbitId);
-    }
-
-    public class SyncGlobalPowerSupplyNodeIdData
-    {
-        public SyncGlobalPowerSupplyNodeIdData() {}
-
-        public SyncGlobalPowerSupplyNodeIdData(int planetId, int nodeId)
-        {
-            PlanetId = planetId;
-            NodeId = nodeId;
-        }
-
-        public int PlanetId { get; set; }
-        public int NodeId { get; set; }
-
-        internal static void Sync(int planetId, int nodeId)
-        {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncGlobalPowerSupplyNodeIdData(planetId, nodeId));
-        }
-
-        internal static void OnReceive(int planetId, int nodeId) => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyNodeId(planetId, nodeId);
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncGlobalPowerSupplyNodeIdDataProcessor : BasePacketProcessor<SyncGlobalPowerSupplyNodeIdData>
-    {
-        public override void ProcessPacket(SyncGlobalPowerSupplyNodeIdData packet, INebulaConnection conn) =>
-            SyncGlobalPowerSupplyNodeIdData.OnReceive(packet.PlanetId, packet.NodeId);
-    }
-
-    public class SyncSyncGlobalPowerSupplyRemoveData
-    {
-        public SyncSyncGlobalPowerSupplyRemoveData() {}
-
-        public SyncSyncGlobalPowerSupplyRemoveData(int planetId) => PlanetId = planetId;
-
-        public int PlanetId { get; set; }
-
-        internal static void Sync(int planetId)
-        {
-            if (NebulaModAPI.IsMultiplayerActive)
-                NebulaModAPI.MultiplayerSession.Network.SendPacket(new SyncSyncGlobalPowerSupplyRemoveData(planetId));
-        }
-
-        internal static void OnReceive(int planetId) => GlobalPowerSupplyPatches.SyncGlobalPowerSupplyRemoved(planetId);
-    }
-
-    [RegisterPacketProcessor]
-    public class SyncSyncGlobalPowerSupplyRemoveDataProcessor : BasePacketProcessor<SyncSyncGlobalPowerSupplyRemoveData>
-    {
-        public override void ProcessPacket(SyncSyncGlobalPowerSupplyRemoveData packet, INebulaConnection conn) =>
-            SyncSyncGlobalPowerSupplyRemoveData.OnReceive(packet.PlanetId);
-    }
-
-    public class GenesisBookPlanetLoadRequest
-    {
-        public GenesisBookPlanetLoadRequest() {}
-
-        public GenesisBookPlanetLoadRequest(int planetId) => PlanetId = planetId;
-
-        public int PlanetId { get; set; }
-    }
-
-    [RegisterPacketProcessor]
-    public class GenesisBookPlanetLoadRequestProcessor : BasePacketProcessor<GenesisBookPlanetLoadRequest>
-    {
-        public override void ProcessPacket(GenesisBookPlanetLoadRequest packet, INebulaConnection conn)
-        {
-            if (IsClient) return;
-
-            byte[] data;
-
-            using (IWriterProvider p = NebulaModAPI.GetBinaryWriter())
-            {
-                MegaAssemblerPatches.ExportPlanetData(packet.PlanetId, p.BinaryWriter);
-                PlanetFocusPatches.ExportPlanetFocus(packet.PlanetId, p.BinaryWriter);
-                QuantumStoragePatches.ExportPlanetQuantumStorage(packet.PlanetId, p.BinaryWriter);
-                PlanetAtmospherePatches.ExportPlanetData(packet.PlanetId, p.BinaryWriter);
-                data = p.CloseAndGetBytes();
-            }
-
-            conn.SendPacket(new GenesisBookPlanetData(packet.PlanetId, data));
-        }
-    }
-
-    public class GenesisBookPlanetData
-    {
-        public GenesisBookPlanetData() {}
-
-        public GenesisBookPlanetData(int id, byte[] data)
-        {
-            PlanetId = id;
-            BinaryData = data;
-        }
-
-        public int PlanetId { get; set; }
-        public byte[] BinaryData { get; set; }
-    }
-
-    [RegisterPacketProcessor]
-    public class GenesisBookPlanetDataProcessor : BasePacketProcessor<GenesisBookPlanetData>
-    {
-        internal static readonly Dictionary<int, byte[]> PendingData = new Dictionary<int, byte[]>();
-
-        public override void ProcessPacket(GenesisBookPlanetData packet, INebulaConnection conn)
-        {
-            if (IsHost) return;
-
-            PendingData.Add(packet.PlanetId, packet.BinaryData);
-        }
-
-        public static void ProcessBytesLater(int planetId)
-        {
-            if (!NebulaModAPI.IsMultiplayerActive || NebulaModAPI.MultiplayerSession.LocalPlayer.IsHost) return;
-
-            if (!PendingData.Remove(planetId, out byte[] bytes)) return;
-
-            using (IReaderProvider p = NebulaModAPI.GetBinaryReader(bytes))
-            {
-                MegaAssemblerPatches.ImportPlanetData(p.BinaryReader);
-                PlanetFocusPatches.ImportPlanetFocus(p.BinaryReader);
-                QuantumStoragePatches.ImportPlanetQuantumStorage(p.BinaryReader);
-                PlanetAtmospherePatches.ImportPlanetData(p.BinaryReader);
-            }
-        }
+            MegaAssemblerPatches.ImportPlanetData(r);
+            PlanetFocusPatches.ImportPlanetFocus(r);
+            QuantumStoragePatches.ImportPlanetQuantumStorage(r);
+            PlanetAtmospherePatches.ImportPlanetData(r);
+        });
     }
 }

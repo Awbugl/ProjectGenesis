@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>ProjectGenesis.Resource</AssemblyName>
+    <RootNamespace>ProjectGenesis.Resource</RootNamespace>
+    <Deterministic>true</Deterministic>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Locale\*.json" />
+    <EmbeddedResource Include="..\assets\sprite\*.png" Link="Sprites\%(Filename)%(Extension)" LogicalName="ProjectGenesis.Resource.Sprites.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\assets\texture\*.png" Link="Textures\%(Filename)%(Extension)" LogicalName="ProjectGenesis.Resource.Textures.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

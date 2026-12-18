@@ -42,7 +42,7 @@ namespace ProjectGenesis.Patches
             if (!Slotdata.ContainsKey(id)) return;
 
             Slotdata[id] = new SlotData[12];
-            SyncSlotsData.Sync(planetId, entityId, Slotdata[id]);
+            MultiplayerPackets.SyncSlotsData(planetId, entityId, Slotdata[id]);
         }
 
         public static void ExportPlanetData(int planetId, BinaryWriter w)

@@ -11,11 +11,17 @@ namespace ProjectGenesis.Utils
 
         private static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
 
+        internal static Assembly ResourceAssembly { get; set; }
+
         internal static Texture2D GetTexture(string name, string type = "texture")
         {
-            if (Cache.TryGetValue(name, out var cached)) return cached;
+            string cacheKey = $"{type}:{name}";
+            if (Cache.TryGetValue(cacheKey, out var cached)) return cached;
 
-            using (var stream = Assembly.GetManifestResourceStream($"ProjectGenesis.assets.{type}.{name}.png"))
+            Assembly asm = ResourceAssembly ?? Assembly;
+            string folder = type == "sprite" ? "Sprites" : "Textures";
+            using (var stream = asm.GetManifestResourceStream($"ProjectGenesis.Resource.{folder}.{name}.png")
+                             ?? Assembly.GetManifestResourceStream($"ProjectGenesis.assets.{type}.{name}.png"))
             {
                 if (stream == null)
                 {
@@ -32,7 +38,7 @@ namespace ProjectGenesis.Utils
                     if (!texture.LoadImage(bytes)) return null;
 
                     texture.name = name;
-                    Cache[name] = texture;
+                    Cache[cacheKey] = texture;
                     return texture;
                 }
             }
@@ -40,7 +46,8 @@ namespace ProjectGenesis.Utils
 
         internal static Sprite GetSprite(string name, int? width = null, int? height = null)
         {
-            if (!Cache.TryGetValue(name, out var texture)) texture = GetTexture(name, "sprite");
+            string cacheKey = $"sprite:{name}";
+            if (!Cache.TryGetValue(cacheKey, out var texture)) texture = GetTexture(name, "sprite");
 
             return texture == null
                 ? null

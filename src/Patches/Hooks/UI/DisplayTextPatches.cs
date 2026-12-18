@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Reflection.Emit;
-using System.Text;
+﻿using System.Text;
 using HarmonyLib;
 using ProjectGenesis.Utils;
 using Utils_ERecipeType = ProjectGenesis.Utils.ERecipeType;
@@ -318,63 +316,5 @@ namespace ProjectGenesis.Patches
         [HarmonyPatch(typeof(ItemProto), nameof(ItemProto.FindRecipes))]
         public static void ItemProto_FindRecipes(ItemProto __instance) => __instance.isRaw = __instance.recipes.Count == 0;
 
-
-        [HarmonyPatch(typeof(UIItemTip), nameof(UIItemTip.SetTip))]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> UIItemTip_SetTip_Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-            CodeMatcher matcher = new CodeMatcher(instructions);
-
-            matcher.MatchForward(false,
-                new CodeMatch(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(RecipeProto), nameof(RecipeProto.description))));
-
-            matcher.SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(DisplayTextPatches), nameof(RecipeProto_description)));
-
-            return matcher.InstructionEnumeration();
-        }
-
-
-        public static string RecipeProto_description(RecipeProto proto)
-        {
-            var result = proto.description;
-
-            var overflow = (EOverflowFlag)proto.Overflow;
-
-            const string colorStart = "<color=\"#FD965ECC\">";
-            const string colorEnd = "</color>";
-
-            string finalText = "";
-
-            if ((overflow & EOverflowFlag.All) == EOverflowFlag.All) { finalText = "此配方允许所有产物溢出运行".TranslateFromJson(); }
-            else
-            {
-                List<int> activeIndices = new List<int>();
-
-                var productFlags = new[]
-                {
-                    EOverflowFlag.FirstProduct, EOverflowFlag.SecondProduct, EOverflowFlag.ThirdProduct, EOverflowFlag.FourthProduct,
-                    EOverflowFlag.FifthProduct,
-                };
-
-                for (int i = 0; i < productFlags.Length; i++)
-                    if ((overflow & productFlags[i]) == productFlags[i])
-                        activeIndices.Add(i + 1);
-
-                if (activeIndices.Count > 0)
-                {
-                    string separator = Localization.isZHCN ? "、" : ", ";
-                    string numbersStr = string.Join(separator, activeIndices);
-
-                    string templateText = "此配方允许x位产物溢出运行".TranslateFromJson();
-                    finalText = string.Format(templateText, numbersStr);
-                }
-            }
-
-            if (!string.IsNullOrEmpty(finalText)) { result += $"\n{colorStart}{finalText}{colorEnd}"; }
-
-            if (proto.PowerFactor > 1) { result += $"\n{colorStart}{"配方额外耗电提示".TranslateFromJson()} {proto.PowerFactor * 100}%{colorEnd}"; }
-
-            return result;
-        }
     }
 }

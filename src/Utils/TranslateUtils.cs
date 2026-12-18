@@ -1,68 +1,53 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using CommonAPI.Systems.ModLocalization;
+﻿using DSPCore;
 using UnityEngine;
-using static ProjectGenesis.Utils.JsonHelper;
 
 namespace ProjectGenesis.Utils
 {
     internal static class TranslateUtils
     {
-        private static readonly Dictionary<string, StringProtoJson> StringProtoJsons, StringModProtoJsons;
-
-        private static readonly bool IsSystemZHCN;
+        private static readonly string EarlyLanguage;
 
         static TranslateUtils()
         {
-            StringProtoJsons = GetJsonContent<StringProtoJson>("strings").ToDictionary(i => i.Name);
-            StringModProtoJsons = GetJsonContent<StringProtoJson>("strings_mod").ToDictionary(i => i.Name);
-
             int num = PlayerPrefs.GetInt("language", 0);
-
             if (num > 2)
             {
-                IsSystemZHCN = num == 2052;
-
+                EarlyLanguage = num.ToString();
                 return;
             }
 
-            switch (Application.systemLanguage)
+            EarlyLanguage = Application.systemLanguage switch
             {
-                case SystemLanguage.Chinese:
-                case SystemLanguage.ChineseSimplified:
-                case SystemLanguage.ChineseTraditional:
-                    IsSystemZHCN = true;
-
-                    break;
-            }
+                SystemLanguage.Chinese or SystemLanguage.ChineseSimplified or SystemLanguage.ChineseTraditional => "zh-CN",
+                SystemLanguage.French => "fr-FR",
+                SystemLanguage.German => "de-DE",
+                SystemLanguage.Japanese => "ja-JA",
+                SystemLanguage.Korean => "ko-KO",
+                SystemLanguage.Spanish => "es-ES",
+                SystemLanguage.Russian => "ru-RU",
+                _ => "en-US",
+            };
         }
 
-        internal static void RegisterStrings()
-        {
-            foreach ((string key, StringProtoJson value) in StringProtoJsons)
-                LocalizationModule.RegisterTranslation(key, value.ENUS, value.ZHCN, "");
-        }
-
-        public static string TranslateFromJsonSpecial(this string s)
-        {
-            if (string.IsNullOrWhiteSpace(s)) return "";
-
-            if (!StringModProtoJsons.TryGetValue(s, out StringProtoJson stringProtoJson)
-             && !StringProtoJsons.TryGetValue(s, out stringProtoJson))
-                return s;
-
-            return IsSystemZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS;
-        }
+        internal static string ModTextKey(string key) => ProjectGenesis.MODGUID + "." + key;
 
         public static string TranslateFromJson(this string s)
         {
             if (string.IsNullOrWhiteSpace(s)) return "";
 
-            if (!StringModProtoJsons.TryGetValue(s, out StringProtoJson stringProtoJson)
-             && !StringProtoJsons.TryGetValue(s, out stringProtoJson))
-                return s;
+            string modKey = ModTextKey(s);
+            if (Localization.Loaded)
+            {
+                if (ModResources.TryTranslate(modKey, out string modTranslated)) return modTranslated;
+                if (ModResources.TryTranslate(s, out string directTranslated)) return directTranslated;
+                return s.Translate();
+            }
 
-            return Localization.isZHCN ? stringProtoJson.ZHCN : stringProtoJson.ENUS;
+            if (ModResources.TryTranslate(modKey, out string earlyMod, EarlyLanguage)) return earlyMod;
+            if (ModResources.TryTranslate(s, out string earlyDirect, EarlyLanguage)) return earlyDirect;
+            if (ModResources.TryTranslate(modKey, out earlyMod)) return earlyMod;
+            if (ModResources.TryTranslate(s, out earlyDirect)) return earlyDirect;
+            return s;
         }
     }
 }

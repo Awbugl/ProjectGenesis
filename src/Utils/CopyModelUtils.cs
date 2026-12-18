@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
-using CommonAPI.Systems;
+using DSPCore;
 using UnityEngine;
-using xiaoye97;
 
 // ReSharper disable CommentTypo
 // ReSharper disable LoopCanBePartlyConvertedToQuery
@@ -12,34 +11,29 @@ namespace ProjectGenesis.Utils
 {
     internal static class CopyModelUtils
     {
-        internal static void AddCopiedModelProto()
+        internal static void AddCopiedModelProto(ProtoPhaseContext data)
         {
-            CopyModelProto(121, ProtoID.M量子储液罐, Color.HSVToRGB(0.5571f, 0.3188f, 0.8980f));
-            CopyModelProto(194, ProtoID.M矿物处理厂, Color.HSVToRGB(0.2035f, 0.8326f, 0.9373f));
-            CopyModelProto(49, ProtoID.M天穹装配厂, Color.HSVToRGB(0.0710f, 0.7412f, 0.8941f));
-            CopyModelProto(49, ProtoID.M物质裂解塔, Color.HSVToRGB(0.6174f, 0.6842f, 0.9686f));
-            CopyModelProto(49, ProtoID.M巨型化学反应釜, Color.HSVToRGB(0.1404f, 0.8294f, 0.9882f));
-            CopyModelProto(49, ProtoID.M精密结构组装厂, Color.HSVToRGB(0.9814f, 0.6620f, 0.8471f));
-            CopyModelProto(56, ProtoID.M人造恒星MK2);
-            CopyModelProto(119, ProtoID.M大抽水机, Color.HSVToRGB(0.6174f, 0.6842f, 0.9686f));
-            CopyModelProto(46, ProtoID.M同位素温差发电机, Color.HSVToRGB(0.4174f, 0.742f, 0.9686f));
-            CopyModelProto(49, ProtoID.M物质分解设施, new Color(0.3216F, 0.8157F, 0.09020F));
-            CopyModelProto(49, ProtoID.M巨型粒子对撞机, new Color(0.3059F, 0.2196F, 0.4941F));
-            CopyModelProto(52, ProtoID.M量子储物仓, new Color(0.7373f, 0.2118f, 0.8510f));
-            CopyModelProto(432, ProtoID.M反物质导弹组, new Color(0.3059F, 0.2196F, 0.4941F));
-            CopyModelProto(375, ProtoID.M聚爆加农炮MK2, new Color(0.2275f, 0.3804f, 0.6431f));
-            CopyModelProto(373, ProtoID.M高频激光塔MK2, new Color(0.5765f, 0.4392f, 0.8588f));
-            CopyModelProto(490, ProtoID.M核子单元);
-            CopyModelProto(488, ProtoID.M反物质炮弹);
-            // 熔盐堆源模型：118（裂变能源发电站）——3.3 设计文档规则（复制裂变站模型并染色）。
-            // 注意：不能用 808（mod 自建大抽水机模型）作为源——
-            // LDBTool.PreAddProto 只是排队，PreAdd 阶段 Select(808) 时 808 尚未挂载 → 空引用崩溃。
-            CopyModelProto(118, ProtoID.M熔盐堆, Color.HSVToRGB(0.0833f, 0.30f, 0.95f));
-
-            AddAtmosphericCollectStation();
+            CopyModelProto(data, 121, ProtoID.M量子储液罐, Color.HSVToRGB(0.5571f, 0.3188f, 0.8980f));
+            CopyModelProto(data, 194, ProtoID.M矿物处理厂, Color.HSVToRGB(0.2035f, 0.8326f, 0.9373f));
+            CopyModelProto(data, 49, ProtoID.M天穹装配厂, Color.HSVToRGB(0.0710f, 0.7412f, 0.8941f));
+            CopyModelProto(data, 49, ProtoID.M物质裂解塔, Color.HSVToRGB(0.6174f, 0.6842f, 0.9686f));
+            CopyModelProto(data, 49, ProtoID.M巨型化学反应釜, Color.HSVToRGB(0.1404f, 0.8294f, 0.9882f));
+            CopyModelProto(data, 49, ProtoID.M精密结构组装厂, Color.HSVToRGB(0.9814f, 0.6620f, 0.8471f));
+            CopyModelProto(data, 56, ProtoID.M人造恒星MK2);
+            CopyModelProto(data, 119, ProtoID.M大抽水机, Color.HSVToRGB(0.6174f, 0.6842f, 0.9686f));
+            CopyModelProto(data, 46, ProtoID.M同位素温差发电机, Color.HSVToRGB(0.4174f, 0.742f, 0.9686f));
+            CopyModelProto(data, 49, ProtoID.M物质分解设施, new Color(0.3216F, 0.8157F, 0.09020F));
+            CopyModelProto(data, 49, ProtoID.M巨型粒子对撞机, new Color(0.3059F, 0.2196F, 0.4941F));
+            CopyModelProto(data, 52, ProtoID.M量子储物仓, new Color(0.7373f, 0.2118f, 0.8510f));
+            CopyModelProto(data, 432, ProtoID.M反物质导弹组, new Color(0.3059F, 0.2196F, 0.4941F));
+            CopyModelProto(data, 375, ProtoID.M聚爆加农炮MK2, new Color(0.2275f, 0.3804f, 0.6431f));
+            CopyModelProto(data, 373, ProtoID.M高频激光塔MK2, new Color(0.5765f, 0.4392f, 0.8588f));
+            CopyModelProto(data, 490, ProtoID.M核子单元);
+            CopyModelProto(data, 488, ProtoID.M反物质炮弹);
+            CopyModelProto(data, 118, ProtoID.M熔盐堆, Color.HSVToRGB(0.0833f, 0.30f, 0.95f));
         }
 
-        private static void AddAtmosphericCollectStation()
+        internal static void AddAtmosphericCollectStation(JsonHelper.PrefabDescJson settings)
         {
             ModelProto oriModel = LDB.models.Select(ProtoID.M星际物流运输站);
             PrefabDesc desc = oriModel.prefabDesc;
@@ -72,16 +66,18 @@ namespace ProjectGenesis.Utils
 
             newMats.Add(collectEffectMat);
 
-            ModelProto registerModel = ProtoRegistry.RegisterModel(ProtoID.M大气采集器,
-                "Assets/genesis-models/entities/prefabs/atmospheric-collect-station", newMats.ToArray());
-
-            registerModel.HpMax = 300000;
-            registerModel.RuinId = 384;
-            registerModel.RuinType = ERuinType.Normal;
-            registerModel.RuinCount = 1;
+            Models.FromAssetBundle(ProtoID.M大气采集器, ProjectGenesis.MODGUID,
+                "Assets/genesis-models/entities/prefabs/atmospheric-collect-station", newMats.ToArray(), model =>
+                {
+                    model.Name = model.ID.ToString();
+                    model.HpMax = 300000;
+                    model.RuinId = 384;
+                    model.RuinType = ERuinType.Normal;
+                    model.RuinCount = 1;
+                }, settings.ToPrefabDesc);
         }
 
-        private static void CopyModelProto(int oriId, int id, Color? color = null)
+        private static void CopyModelProto(ProtoPhaseContext data, int oriId, int id, Color? color = null)
         {
             ModelProto oriModel = LDB.models.Select(oriId);
             ModelProto model = oriModel.Copy();
@@ -132,7 +128,7 @@ namespace ProjectGenesis.Utils
             model.sid = "";
             model.SID = "";
 
-            LDBTool.PreAddProto(model);
+            data.Register(typeof(ModelProto), model, ProtoKind.Model);
         }
 
         private static ModelProto Copy(this ModelProto proto) =>
